@@ -11,6 +11,7 @@ import {
   sendQueuedReads,
 } from "../markQueue";
 import { markStore, type MarkRow, type MarkState } from "../markStore";
+import { stubMethod } from "test/stubProperty";
 
 interface Batch {
   read: string[];
@@ -203,13 +204,13 @@ describe("markQueue", () => {
     vi.stubEnv("VITE_API_MODE", "real");
     // A fresh module under fake timers: the replay gate's 3 s cap starts at import, so the shared
     // module may already be past it on a slow runner.
-    vi.spyOn(window, "addEventListener").mockImplementation(() => {});
-    vi.spyOn(document, "addEventListener").mockImplementation(() => {});
+    stubMethod({ target: window, key: "addEventListener", impl: () => {} });
+    stubMethod({ target: document, key: "addEventListener", impl: () => {} });
     vi.resetModules();
     vi.useFakeTimers();
     try {
       const { sendQueuedReads: send, markQueue: freshQueue } = await import("../markQueue");
-      const flush = vi.spyOn(freshQueue, "flush").mockResolvedValue(undefined);
+      const flush = stubMethod({ target: freshQueue, key: "flush", impl: async () => {} });
       void send();
       await vi.advanceTimersByTimeAsync(2999);
       expect(flush).not.toHaveBeenCalled();
@@ -229,8 +230,8 @@ describe("markQueue", () => {
     vi.stubEnv("VITE_API_MODE", "real");
     server.use(http.post("/api/entries/mark", async () => new Promise<never>(() => {})));
     // The fresh module must not leave its page listeners behind for the other tests.
-    vi.spyOn(window, "addEventListener").mockImplementation(() => {});
-    vi.spyOn(document, "addEventListener").mockImplementation(() => {});
+    stubMethod({ target: window, key: "addEventListener", impl: () => {} });
+    stubMethod({ target: document, key: "addEventListener", impl: () => {} });
     vi.resetModules();
     const fresh = await import("../markStore");
     await fresh.markStore.add([{ id: "101:hung", state: "read" }]);

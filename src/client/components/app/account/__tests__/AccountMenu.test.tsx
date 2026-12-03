@@ -8,6 +8,7 @@ import { registerPwa } from "client/utils/pwaUpdate";
 import { fixtureBackend } from "test/fixtureBackend";
 import { server } from "test/msw";
 import { renderApp } from "test/renderApp";
+import { stubGetter } from "test/stubProperty";
 
 // The menu popover stays closed, so its controls count as hidden.
 const ui = {
@@ -144,7 +145,7 @@ describe("AccountMenu", () => {
   });
 
   it("shows the Android app link in an Android browser", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(androidUserAgent);
+    stubGetter({ target: navigator, key: "userAgent", value: androidUserAgent });
     renderApp({ url: "/subscriptions" });
 
     await ui.accountButton;
@@ -159,7 +160,7 @@ describe("AccountMenu", () => {
   });
 
   it("hides the Android app link inside the Android app", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(androidUserAgent);
+    stubGetter({ target: navigator, key: "userAgent", value: androidUserAgent });
     window.history.replaceState({}, "", "/?source=twa");
     renderApp({ url: "/subscriptions" });
 
@@ -244,7 +245,7 @@ describe("AccountMenu", () => {
     });
 
     it("hides the install row inside Android Chrome, where the Android app link stands in", async () => {
-      vi.spyOn(navigator, "userAgent", "get").mockReturnValue(androidUserAgent);
+      stubGetter({ target: navigator, key: "userAgent", value: androidUserAgent });
       offerInstall();
       renderApp({ url: "/subscriptions" });
 

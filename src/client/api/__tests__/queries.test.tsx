@@ -18,6 +18,7 @@ import type {
 import { OnboardingPatchSchema, PreferencesUpdateSchema } from "shared/feedsApi/types";
 import { server } from "test/msw";
 import { seedCategories, seedCategoryId, seedCategoryKey } from "test/seedCategories";
+import { stubMethod } from "test/stubProperty";
 import { dismissWriteFailure, useWriteFailure } from "client/utils/writeFailure";
 import { FAKE_USER_ID } from "../adapters/fakeNewsblur";
 import { resetFixtureState } from "../adapters/fixture";
@@ -556,10 +557,14 @@ describe("queries", () => {
       expect(result.current.stream.isSuccess).toBe(true);
     });
     let release = () => {};
-    const flush = vi.spyOn(markQueue, "flush").mockImplementationOnce(async () => {
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
+    const flush = stubMethod({
+      target: markQueue,
+      key: "flush",
+      impl: async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      },
     });
 
     const pending = result.current.refresh({ queryKey });
@@ -569,7 +574,6 @@ describe("queries", () => {
     expect(client.getQueryState(queryKey)?.fetchStatus).toBe("idle");
     release();
     await act(async () => pending);
-    flush.mockRestore();
   });
 
   describe("when a write is running as the refresh starts", () => {
@@ -656,7 +660,7 @@ describe("queries", () => {
 
     it("does not wait for a pending read mutation", async () => {
       const { queryKey, fetchList, result } = setupRefresh();
-      const flush = vi.spyOn(markQueue, "flush").mockResolvedValue();
+      stubMethod({ target: markQueue, key: "flush", impl: async () => {} });
       try {
         act(() => {
           result.current.mark.mutate({ entryIds: ["101:b"], read: true });
@@ -669,7 +673,6 @@ describe("queries", () => {
         expect(fetchList).toHaveBeenCalledOnce();
         expect(result.current.mark.isPending).toBe(true);
       } finally {
-        flush.mockRestore();
         markQueue.reset();
       }
     });
@@ -1478,9 +1481,11 @@ describe("queries", () => {
 
   it("lets a list fetch through after 3 s when a queued read never answers", async () => {
     vi.useFakeTimers();
-    const flush = vi
-      .spyOn(markQueue, "flush")
-      .mockImplementation(async () => new Promise<void>(() => {}));
+    stubMethod({
+      target: markQueue,
+      key: "flush",
+      impl: async () => new Promise<void>(() => {}),
+    });
     try {
       const { wrapper } = setup();
       const { result } = renderHook(() => useStream({ streamKey: techKey }), { wrapper });
@@ -1491,7 +1496,6 @@ describe("queries", () => {
       await vi.advanceTimersByTimeAsync(2000);
       expect(result.current.isSuccess).toBe(true);
     } finally {
-      flush.mockRestore();
       vi.useRealTimers();
     }
   });

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AndroidAppLink } from "client/components/app/android/AndroidAppLink";
+import { stubGetter } from "test/stubProperty";
 
 const ui = {
   get link() {
@@ -19,9 +20,11 @@ describe("AndroidAppLink", () => {
   });
 
   it("links to the Play Store in an Android browser", () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
-      "Mozilla/5.0 (Linux; Android 14) Chrome/130",
-    );
+    stubGetter({
+      target: navigator,
+      key: "userAgent",
+      value: "Mozilla/5.0 (Linux; Android 14) Chrome/130",
+    });
     render(<AndroidAppLink />);
 
     const link = ui.link;
@@ -34,7 +37,11 @@ describe("AndroidAppLink", () => {
   });
 
   it("renders nothing on desktop", () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Macintosh) Safari/605");
+    stubGetter({
+      target: navigator,
+      key: "userAgent",
+      value: "Mozilla/5.0 (Macintosh) Safari/605",
+    });
     const { container } = render(<AndroidAppLink />);
 
     expect(ui.link).toBeNull();

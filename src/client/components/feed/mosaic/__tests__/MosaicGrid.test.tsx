@@ -23,6 +23,7 @@ import { fixtureBackend } from "test/fixtureBackend";
 import { server } from "test/msw";
 import { setViewPrefs, useViewPrefs } from "client/utils/viewPrefs";
 import { MosaicGrid } from "../MosaicGrid";
+import { stubGetter, stubMethod } from "test/stubProperty";
 
 const ui = {
   async unreadToggles(view: RenderResult) {
@@ -585,13 +586,16 @@ describe("MosaicGrid", () => {
     };
     // Hidden for over a minute, then visible again.
     const returnToTheApp = () => {
-      let state: DocumentVisibilityState = "hidden";
-      vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
       const now = Date.now();
-      const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+      let clock = now;
+      const show = (next: DocumentVisibilityState) => {
+        stubGetter({ target: document, key: "visibilityState", value: next });
+      };
+      stubMethod({ target: Date, key: "now", impl: () => clock });
+      show("hidden");
       document.dispatchEvent(new Event("visibilitychange"));
-      clock.mockReturnValue(now + 61_000);
-      state = "visible";
+      clock = now + 61_000;
+      show("visible");
       document.dispatchEvent(new Event("visibilitychange"));
     };
 
@@ -924,7 +928,7 @@ describe("MosaicGrid", () => {
     it("places it as the first tile, above the entries, at its measured height", async () => {
       vi.stubEnv("VITE_API_MODE", "mock");
       resetFixtureState();
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(120);
+      stubGetter({ target: HTMLElement.prototype, key: "offsetHeight", value: 120 });
       const { view } = setup({ client: newQueryClient(), leading: card });
       await ui.unreadToggles(view);
       const leading = ui.leadingCard(view);
@@ -940,7 +944,7 @@ describe("MosaicGrid", () => {
     it("steps over the card with the arrow keys", async () => {
       vi.stubEnv("VITE_API_MODE", "mock");
       resetFixtureState();
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(120);
+      stubGetter({ target: HTMLElement.prototype, key: "offsetHeight", value: 120 });
       const { view } = setup({ client: newQueryClient(), leading: card });
       await ui.unreadToggles(view);
       const first = ui.links(view)[0];

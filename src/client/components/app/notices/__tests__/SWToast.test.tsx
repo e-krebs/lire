@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { markQueue } from "client/api/markQueue";
 import { registerPwa } from "client/utils/pwaUpdate";
 import { SWToast } from "client/components/app/notices/SWToast";
+import { stubMethod } from "test/stubProperty";
 
 interface Callbacks {
   onNeedRefresh: () => void;
@@ -70,9 +71,13 @@ describe("SWToast", () => {
     // applyUpdate arms a 3 s reload fallback; real timers would let it fire in a later test file.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const order: string[] = [];
-    vi.spyOn(markQueue, "flush").mockImplementation(async () => {
-      await Promise.resolve();
-      order.push("flush");
+    stubMethod({
+      target: markQueue,
+      key: "flush",
+      impl: async () => {
+        await Promise.resolve();
+        order.push("flush");
+      },
     });
     vi.stubGlobal("navigator", {
       languages: ["en"],

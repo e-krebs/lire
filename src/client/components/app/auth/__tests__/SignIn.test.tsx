@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SignIn, type SignInProps } from "client/components/app/auth/SignIn";
 import { setLocalePreference } from "client/i18n/locale";
+import { stubGetter } from "test/stubProperty";
 
 const ui = {
   get steps() {
@@ -48,8 +49,9 @@ const renderSignIn = async (props: SignInProps = {}) => {
   return render(<RouterProvider router={router} />);
 };
 
-const setUserAgent = (userAgent: string) =>
-  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+const setUserAgent = (userAgent: string) => {
+  stubGetter({ target: navigator, key: "userAgent", value: userAgent });
+};
 
 describe("SignIn", () => {
   beforeEach(() => {

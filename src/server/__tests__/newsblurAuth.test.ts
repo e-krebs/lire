@@ -224,11 +224,14 @@ describe("NewsblurAuth tokens", () => {
       const newer = { ...credential, accessToken: "new-login", revision: "new-login" };
       vi.stubGlobal("fetch", async () => {
         if (phase === "fetch") await auth().setSession(newer);
-        const response = Response.json({ access_token: "refreshed", refresh_token: "rotated" });
+        const body = { access_token: "refreshed", refresh_token: "rotated" };
+        const response = Response.json(body);
         if (phase === "body")
-          vi.spyOn(response, "json").mockImplementation(async () => {
-            await auth().setSession(newer);
-            return { access_token: "refreshed", refresh_token: "rotated" };
+          Object.defineProperty(response, "json", {
+            value: async () => {
+              await auth().setSession(newer);
+              return body;
+            },
           });
         return response;
       });

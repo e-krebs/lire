@@ -233,6 +233,10 @@ Allowed: MSW handlers with `server.use` at the network boundary, Playwright `pag
 for callback props, `vi.stubGlobal` and `vi.stubEnv` for jsdom and env gaps, fake timers, and real
 inputs such as an `env` object whose getter throws instead of a spy.
 
+For a getter or method on a real object (`navigator.userAgent`, `document.visibilityState`, a
+singleton method), use `stubGetter` or `stubMethod` from `test/stubProperty`. They restore the
+original when the test ends.
+
 For layout values jsdom lacks, use `Object.defineProperty` on `HTMLElement.prototype` in
 `setup()`:
 

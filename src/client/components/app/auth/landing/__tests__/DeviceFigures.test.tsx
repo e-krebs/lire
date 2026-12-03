@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DeviceFigures } from "client/components/app/auth/landing/DeviceFigures";
 import { listenForInstallPrompt } from "client/utils/installPrompt";
+import { stubGetter } from "test/stubProperty";
 
 const ui = {
   get figures() {
@@ -201,7 +202,7 @@ describe("DeviceFigures", () => {
   it("shows the iOS hint and dismisses it across a remount", async () => {
     const stop = listenForInstallPrompt();
     stubMatchMedia(() => false);
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    stubGetter({ target: navigator, key: "userAgent", value: "iPhone" });
     const { unmount } = render(<DeviceFigures />);
 
     expect(ui.iosHint).toBeInTheDocument();

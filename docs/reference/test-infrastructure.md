@@ -28,6 +28,7 @@ worker starts, so the time tests do not depend on the host timezone. The locale 
 | [fixtureBackend.ts](../../src/test/fixtureBackend.ts) | Serves `fixtureTransport` over MSW for every `/api/*` path |
 | [renderApp.tsx](../../src/test/renderApp.tsx) | Renders the app with a memory router and a query client |
 | [advanceTimers.ts](../../src/test/advanceTimers.ts) | `advance`, fake timers wrapped in `act` |
+| [stubProperty.ts](../../src/test/stubProperty.ts) | `stubGetter` and `stubMethod`, which replace a getter or method on a real object for one test and put the original back when it ends. The replacement for `vi.spyOn` |
 | [seedCategories.ts](../../src/test/seedCategories.ts) | Seed category id and URL key by label |
 
 ### Worker pool

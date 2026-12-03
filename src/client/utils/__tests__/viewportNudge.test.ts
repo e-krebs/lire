@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installViewportNudge } from "client/utils/viewportNudge";
+import { stubGetter } from "test/stubProperty";
 
 const CONTENT = "width=device-width, initial-scale=1, interactive-widget=resizes-content";
 const FLIPPED = "width=device-width, initial-scale=1, interactive-widget=resizes-visual";
@@ -9,7 +10,7 @@ let meta: HTMLMetaElement;
 let uninstall: () => void = () => {};
 
 const setVisibility = (state: DocumentVisibilityState): void => {
-  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+  stubGetter({ target: document, key: "visibilityState", value: state });
   document.dispatchEvent(new Event("visibilitychange"));
 };
 
@@ -26,7 +27,7 @@ const install = (): void => {
 describe("installViewportNudge", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    stubGetter({ target: document, key: "visibilityState", value: "visible" });
     meta = document.createElement("meta");
     meta.name = "viewport";
     meta.content = CONTENT;
@@ -88,7 +89,7 @@ describe("installViewportNudge", () => {
   });
 
   it("waits while the tab is hidden", () => {
-    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    stubGetter({ target: document, key: "visibilityState", value: "hidden" });
     uninstall = installViewportNudge();
     vi.advanceTimersByTime(200);
     expect(meta.content).toBe(CONTENT);

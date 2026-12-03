@@ -15,6 +15,7 @@ import { keys } from "client/api/keys";
 import { markQueue } from "client/api/markQueue";
 import { queryClient } from "client/api/queryClient";
 import { signOut } from "client/api/signOut";
+import { stubMethod } from "test/stubProperty";
 
 const LOGOUT_PATH = "*/api/auth/logout";
 
@@ -26,8 +27,8 @@ describe("signOut", () => {
   beforeEach(() => {
     logout = vi.fn<() => void>();
     queryClient.setQueryData(keys.authStatus, { signedIn: true, userId: 7 });
-    flush = vi.spyOn(markQueue, "flush").mockResolvedValue(undefined);
-    clear = vi.spyOn(markQueue, "clear").mockResolvedValue(undefined);
+    flush = stubMethod({ target: markQueue, key: "flush", impl: async () => {} });
+    clear = stubMethod({ target: markQueue, key: "clear", impl: async () => {} });
   });
 
   afterEach(() => {

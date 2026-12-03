@@ -1,9 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRefreshOnForeground } from "../useRefreshOnForeground";
+import { stubGetter } from "test/stubProperty";
 
 const setVisibility = (state: "hidden" | "visible") => {
-  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+  stubGetter({ target: document, key: "visibilityState", value: state });
   document.dispatchEvent(new Event("visibilitychange"));
 };
 

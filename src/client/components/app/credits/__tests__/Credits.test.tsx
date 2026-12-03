@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Credits } from "client/components/app/credits/Credits";
 import { LIBRARIES } from "client/components/app/credits/libraries";
+import { stubGetter } from "test/stubProperty";
 
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14) Chrome/130";
 const DESKTOP_UA = "Mozilla/5.0 (Macintosh) Safari/605";
@@ -64,7 +65,7 @@ describe("Credits", () => {
   });
 
   it("opens every external link in a new tab with rel noopener noreferrer", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ANDROID_UA);
+    stubGetter({ target: navigator, key: "userAgent", value: ANDROID_UA });
     await renderCredits({ signedOut: false });
 
     expect(ui.externalLinks.length).toBeGreaterThan(0);
@@ -84,7 +85,7 @@ describe("Credits", () => {
   });
 
   it("shows the Android app link in an Android browser", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ANDROID_UA);
+    stubGetter({ target: navigator, key: "userAgent", value: ANDROID_UA });
     await renderCredits({ signedOut: false });
 
     expect(ui.androidLink).toHaveAttribute("target", "_blank");
@@ -92,7 +93,7 @@ describe("Credits", () => {
   });
 
   it("hides the Android app link on desktop", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(DESKTOP_UA);
+    stubGetter({ target: navigator, key: "userAgent", value: DESKTOP_UA });
     await renderCredits({ signedOut: false });
 
     expect(ui.androidLink).toBeNull();

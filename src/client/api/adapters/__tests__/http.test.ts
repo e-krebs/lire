@@ -3,6 +3,7 @@ import { ApiError } from "client/api/client";
 import { createMarkQueue } from "client/api/markQueue";
 import { markStore } from "client/api/markStore";
 import { FAKE_USER_ID } from "client/api/adapters/fakeNewsblur";
+import { stubMethod } from "test/stubProperty";
 
 const redirected = () => ({
   type: "opaqueredirect",
@@ -104,11 +105,19 @@ describe("httpTransport", () => {
   });
 
   it("still navigates when sessionStorage throws", async () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
+    stubMethod({
+      target: Storage.prototype,
+      key: "getItem",
+      impl: () => {
+        throw new Error("blocked");
+      },
     });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("blocked");
+    stubMethod({
+      target: Storage.prototype,
+      key: "setItem",
+      impl: () => {
+        throw new Error("blocked");
+      },
     });
     const { fetchMock, httpTransport, replace } = await setup();
     fetchMock.mockResolvedValue(redirected());
