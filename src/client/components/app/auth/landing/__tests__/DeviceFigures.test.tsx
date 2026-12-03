@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DeviceFigures } from "client/components/app/auth/landing/DeviceFigures";
+import { PlatformProvider } from "client/hooks/usePlatform";
 import { listenForInstallPrompt } from "client/utils/installPrompt";
 
 const ui = {
@@ -201,15 +202,20 @@ describe("DeviceFigures", () => {
   it("shows the iOS hint and dismisses it across a remount", async () => {
     const stop = listenForInstallPrompt();
     stubMatchMedia(() => false);
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
-    const { unmount } = render(<DeviceFigures />);
+    const renderOnIPhone = () =>
+      render(
+        <PlatformProvider userAgent="iPhone">
+          <DeviceFigures />
+        </PlatformProvider>,
+      );
+    const { unmount } = renderOnIPhone();
 
     expect(ui.iosHint).toBeInTheDocument();
     await userEvent.click(ui.dismissButton);
     expect(ui.installCopy).toBeInTheDocument();
     expect(window.localStorage.getItem("lire.installHintDismissed")).toBe("true");
     unmount();
-    render(<DeviceFigures />);
+    renderOnIPhone();
     expect(ui.installCopy).toBeInTheDocument();
     expect(ui.dismissButtonIfAny).toBeNull();
     stop();

@@ -5,6 +5,7 @@ import { useProfile } from "client/api/queries";
 import { signOut } from "client/api/signOut";
 import { AndroidAppLink } from "client/components/app/android/AndroidAppLink";
 import { useBarPosition } from "client/hooks/useBarPosition";
+import { usePlatform } from "client/hooks/usePlatform";
 import { useOnboardingCard } from "client/hooks/useOnboardingCard";
 import { setBarPosition } from "client/hooks/utils/barPosition";
 import { Icon } from "client/components/primitives/icons/icons";
@@ -132,9 +133,10 @@ export const AccountMenu = () => {
   const mock = isMockMode();
   const { updateReady, updateDeferred } = usePwaUpdate();
   const { canInstall, install } = useInstallPrompt();
+  const { userAgent } = usePlatform();
   const { shell, onboarding: onboardingCopy } = useT();
   // The Android app link is the install route in Android Chrome, so the install row yields to it.
-  const showInstall = canInstall && !isInstalledApp() && !isAndroidBrowser();
+  const showInstall = canInstall && !isInstalledApp() && !isAndroidBrowser({ userAgent });
   useOverlay({ id: "account-menu", isOpen: open });
 
   useEffect(() => {

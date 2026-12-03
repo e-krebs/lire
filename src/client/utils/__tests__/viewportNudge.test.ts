@@ -7,9 +7,11 @@ const FLIPPED = "width=device-width, initial-scale=1, interactive-widget=resizes
 
 let meta: HTMLMetaElement;
 let uninstall: () => void = () => {};
+let visibility: DocumentVisibilityState = "visible";
+const visibilityState = () => visibility;
 
 const setVisibility = (state: DocumentVisibilityState): void => {
-  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+  visibility = state;
   document.dispatchEvent(new Event("visibilitychange"));
 };
 
@@ -19,14 +21,14 @@ const chromeResize = (): void => {
 
 // Lets the load flip run and restore, so a test starts from a settled page.
 const install = (): void => {
-  uninstall = installViewportNudge();
+  uninstall = installViewportNudge({ visibilityState });
   vi.advanceTimersByTime(200);
 };
 
 describe("installViewportNudge", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    visibility = "visible";
     meta = document.createElement("meta");
     meta.name = "viewport";
     meta.content = CONTENT;
@@ -37,11 +39,10 @@ describe("installViewportNudge", () => {
     uninstall();
     meta.remove();
     vi.useRealTimers();
-    vi.restoreAllMocks();
   });
 
   it("flips the widget mode off and back on once the load settles", () => {
-    uninstall = installViewportNudge();
+    uninstall = installViewportNudge({ visibilityState });
     vi.advanceTimersByTime(99);
     expect(meta.content).toBe(CONTENT);
 
@@ -53,7 +54,7 @@ describe("installViewportNudge", () => {
   });
 
   it("flips again shortly after the load, in case the fault arrives late", () => {
-    uninstall = installViewportNudge();
+    uninstall = installViewportNudge({ visibilityState });
     vi.advanceTimersByTime(599);
     expect(meta.content).toBe(CONTENT);
 
@@ -88,8 +89,8 @@ describe("installViewportNudge", () => {
   });
 
   it("waits while the tab is hidden", () => {
-    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-    uninstall = installViewportNudge();
+    visibility = "hidden";
+    uninstall = installViewportNudge({ visibilityState });
     vi.advanceTimersByTime(200);
     expect(meta.content).toBe(CONTENT);
 

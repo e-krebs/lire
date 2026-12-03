@@ -354,11 +354,11 @@ describe("worker", () => {
     it("logs the failed step and status, never the code", async () => {
       await setup();
       upstream = () => new Response(null, { status: 502 });
-      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const logged = vi.fn<(...args: unknown[]) => void>();
+      vi.stubGlobal("console", { ...console, error: logged });
       expectCallbackFailure(await login(), "failed");
       expect(logged).toHaveBeenCalledWith("oauth callback failed", { step: "token", status: 502 });
       expect(JSON.stringify(logged.mock.calls)).not.toContain("code-1");
-      logged.mockRestore();
     });
 
     it("replaces the browser token on repeated login", async () => {
@@ -414,17 +414,13 @@ describe("worker", () => {
       await setup();
       upstream = signInUpstream();
       await runInDurableObject(auth(), async (_instance, state) => {
-        const put = state.storage.kv.put.bind(state.storage.kv);
-        const spy = vi.spyOn(state.storage.kv, "put").mockImplementation((key, value) => {
-          if (key === "tokens") throw new Error("disk full");
-          put(key, value);
-        });
+        state.storage.rejectPut = (key) => key === "tokens";
         try {
           expectCallbackFailure(await login(), "failed");
           expect(await auth().hasSession()).toBe(false);
           expect(await storedTokenCount()).toBe(1);
         } finally {
-          spy.mockRestore();
+          state.storage.rejectPut = undefined;
         }
       });
     });

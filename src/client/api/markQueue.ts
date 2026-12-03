@@ -379,12 +379,28 @@ if (typeof window !== "undefined") {
 
 // A mark still waiting in the batch would come back undone from a fetch. Bounded like the replay,
 // so a hanging mark POST never holds the lists.
-export const sendQueuedReads = async (): Promise<void> =>
-  settleWithin({
-    promise: (async () => {
-      // Only a real build stores marks across sessions, so only it waits for the user.
-      if (import.meta.env.VITE_API_MODE === "real") await whenReplayed;
-      await markQueue.flush();
-    })().catch(() => {}),
-    ms: REPLAY_WAIT_MS,
-  });
+/** @public Built per test; production uses the shared `sendQueuedReads`. */
+export const createSendQueuedReads =
+  ({
+    queue,
+    replayed,
+  }: {
+    queue: Pick<ReturnType<typeof createMarkQueue>, "flush">;
+    replayed: () => Promise<void>;
+  }) =>
+  async (): Promise<void> =>
+    settleWithin({
+      promise: (async () => {
+        // Only a real build stores marks across sessions, so only it waits for the user.
+        if (import.meta.env.VITE_API_MODE === "real") await replayed();
+        await queue.flush();
+      })().catch(() => {}),
+      ms: REPLAY_WAIT_MS,
+    });
+
+export const sendQueuedReads = createSendQueuedReads({
+  queue: markQueue,
+  replayed: async () => {
+    await whenReplayed;
+  },
+});

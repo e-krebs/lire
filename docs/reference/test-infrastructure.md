@@ -26,7 +26,7 @@ worker starts, so the time tests do not depend on the host timezone. The locale 
 | [setup.ts](../../src/test/setup.ts) | Loads `fake-indexeddb` before any other import, because the read-mark queue replays stored ids when it loads. Starts MSW, runs cleanup, restores timers, `localStorage`, clears `sessionStorage`, restores the locale preference and the `HTMLElement` and `Element` prototypes, and resets the read-mark store and deletes every IndexedDB database after each test |
 | [msw.ts](../../src/test/msw.ts) | MSW server with baseline `GET /api/{profile,categories,feeds,counts,search/feeds}` handlers, answered by the shared core over the fake NewsBlur on the seed |
 | [fixtureBackend.ts](../../src/test/fixtureBackend.ts) | Serves `fixtureTransport` over MSW for every `/api/*` path |
-| [renderApp.tsx](../../src/test/renderApp.tsx) | Renders the app with a memory router and a query client |
+| [renderApp.tsx](../../src/test/renderApp.tsx) | Renders the app with a memory router and a query client; `userAgent` sets what the platform seam reports |
 | [advanceTimers.ts](../../src/test/advanceTimers.ts) | `advance`, fake timers wrapped in `act` |
 | [seedCategories.ts](../../src/test/seedCategories.ts) | Seed category id and URL key by label |
 
@@ -34,7 +34,7 @@ worker starts, so the time tests do not depend on the host timezone. The locale 
 
 The `server` project runs in Node. It aliases two Cloudflare modules to a local shim in
 [src/server/__tests__/cloudflare](../../src/server/__tests__/cloudflare). `cloudflare:workers` gives the `NewsblurAuth` Durable Object an
-in-memory key-value store. `cloudflare:test` exports `env`, `SELF` and `runInDurableObject`, the same surface the tests
+in-memory key-value store, whose `rejectPut` field makes the writes it names throw. `cloudflare:test` exports `env`, `SELF` and `runInDurableObject`, the same surface the tests
 used from the Workers pool. `env` holds fixed test values, including `ACCESS_ALLOWED_EMAIL`, `NEWSBLUR_OAUTH_CLIENT_ID`,
 and `NEWSBLUR_OAUTH_CLIENT_SECRET`, and a `NEWSBLUR_AUTH` namespace whose stubs clone arguments and
 results as an RPC call does. `SELF.fetch` calls the Worker's `fetch` and keeps `cf` on the request. The tests do not run

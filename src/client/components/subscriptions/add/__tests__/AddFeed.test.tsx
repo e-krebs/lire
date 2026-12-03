@@ -354,7 +354,8 @@ describe("AddFeed", { timeout: 30_000 }, () => {
   });
 
   it("keeps a preview of two entries without a URL distinct", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi.fn<(...args: unknown[]) => void>();
+    vi.stubGlobal("console", { ...console, error: consoleError });
     server.use(
       http.get("/api/search/feeds", () =>
         HttpResponse.json([{ feedUrl: "https://nourl.example.test/feed.xml", title: "No URL" }]),

@@ -7,18 +7,29 @@ import {
 } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Credits } from "client/components/app/credits/Credits";
+import { PlatformProvider } from "client/hooks/usePlatform";
 import { LIBRARIES } from "client/components/app/credits/libraries";
 
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14) Chrome/130";
 const DESKTOP_UA = "Mozilla/5.0 (Macintosh) Safari/605";
 
-const renderCredits = async ({ signedOut }: { signedOut: boolean }) => {
+const renderCredits = async ({
+  signedOut,
+  userAgent = navigator.userAgent,
+}: {
+  signedOut: boolean;
+  userAgent?: string;
+}) => {
   const router = createRouter({
     routeTree: createRootRoute({ component: () => <Credits signedOut={signedOut} /> }),
     history: createMemoryHistory({ initialEntries: ["/credits"] }),
   });
   await router.load();
-  return render(<RouterProvider router={router} />);
+  return render(
+    <PlatformProvider userAgent={userAgent}>
+      <RouterProvider router={router} />
+    </PlatformProvider>,
+  );
 };
 
 const ui = {
@@ -64,8 +75,7 @@ describe("Credits", () => {
   });
 
   it("opens every external link in a new tab with rel noopener noreferrer", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ANDROID_UA);
-    await renderCredits({ signedOut: false });
+    await renderCredits({ signedOut: false, userAgent: ANDROID_UA });
 
     expect(ui.externalLinks.length).toBeGreaterThan(0);
     for (const link of ui.externalLinks) {
@@ -84,16 +94,14 @@ describe("Credits", () => {
   });
 
   it("shows the Android app link in an Android browser", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ANDROID_UA);
-    await renderCredits({ signedOut: false });
+    await renderCredits({ signedOut: false, userAgent: ANDROID_UA });
 
     expect(ui.androidLink).toHaveAttribute("target", "_blank");
     expect(ui.androidLink).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("hides the Android app link on desktop", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(DESKTOP_UA);
-    await renderCredits({ signedOut: false });
+    await renderCredits({ signedOut: false, userAgent: DESKTOP_UA });
 
     expect(ui.androidLink).toBeNull();
   });

@@ -5,10 +5,12 @@ import { FAKE_USER_ID } from "client/api/adapters/fakeNewsblur";
 import { ApiError } from "../client";
 import {
   createMarkQueue,
+  createSendQueuedReads,
   MARK_BATCH_SIZE,
   MARK_DELAY_MS,
   markQueue,
   sendQueuedReads,
+  settleWithin,
 } from "../markQueue";
 import { markStore, type MarkRow, type MarkState } from "../markStore";
 
@@ -201,56 +203,43 @@ describe("markQueue", () => {
 
   it("lets queued reads go on once the status settles without a user", async () => {
     vi.stubEnv("VITE_API_MODE", "real");
-    // A fresh module under fake timers: the replay gate's 3 s cap starts at import, so the shared
-    // module may already be past it on a slow runner.
-    vi.spyOn(window, "addEventListener").mockImplementation(() => {});
-    vi.spyOn(document, "addEventListener").mockImplementation(() => {});
-    vi.resetModules();
     vi.useFakeTimers();
-    try {
-      const { sendQueuedReads: send, markQueue: freshQueue } = await import("../markQueue");
-      const flush = vi.spyOn(freshQueue, "flush").mockResolvedValue(undefined);
-      void send();
-      await vi.advanceTimersByTimeAsync(2999);
-      expect(flush).not.toHaveBeenCalled();
+    const queue = createMarkQueue({ store: fakeStore(), send: async () => {} });
+    const flush = vi.fn<() => Promise<void>>(async () => {});
+    const send = createSendQueuedReads({
+      queue: { flush },
+      replayed: async () => settleWithin({ promise: queue.firstReplay, ms: 3000 }),
+    });
+    void send();
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(flush).not.toHaveBeenCalled();
 
-      freshQueue.noUser();
-      await vi.advanceTimersByTimeAsync(0);
+    queue.noUser();
+    await vi.advanceTimersByTimeAsync(0);
 
-      expect(flush).toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-      vi.restoreAllMocks();
-      vi.resetModules();
-    }
+    expect(flush).toHaveBeenCalled();
   });
 
   it("stops waiting for a hung replay after the cap", async () => {
     vi.stubEnv("VITE_API_MODE", "real");
-    server.use(http.post("/api/entries/mark", async () => new Promise<never>(() => {})));
-    // The fresh module must not leave its page listeners behind for the other tests.
-    vi.spyOn(window, "addEventListener").mockImplementation(() => {});
-    vi.spyOn(document, "addEventListener").mockImplementation(() => {});
-    vi.resetModules();
-    const fresh = await import("../markStore");
-    await fresh.markStore.add([{ id: "101:hung", state: "read" }]);
     vi.useFakeTimers();
-    try {
-      const { sendQueuedReads: sendHung, markQueue: freshQueue } = await import("../markQueue");
-      void freshQueue.setUser({ userId: 7 });
-      let settled = false;
-      void sendHung().then(() => {
-        settled = true;
-      });
-      await vi.advanceTimersByTimeAsync(2999);
-      expect(settled).toBe(false);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(settled).toBe(true);
-    } finally {
-      vi.useRealTimers();
-      vi.restoreAllMocks();
-      vi.resetModules();
-    }
+    const queue = createMarkQueue({
+      store: fakeStore([{ id: "101:hung", state: "read" }]),
+      send: async () => new Promise<never>(() => {}),
+    });
+    void queue.setUser({ userId: 7 });
+    const sendHung = createSendQueuedReads({
+      queue,
+      replayed: async () => settleWithin({ promise: queue.firstReplay, ms: 3000 }),
+    });
+    let settled = false;
+    void sendHung().then(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toBe(true);
   });
 
   it("cancels opposite marks with no request and settles both waiters", async () => {
