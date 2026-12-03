@@ -6,6 +6,8 @@ export interface KvStorage {
 }
 
 export interface DurableObjectStorage {
+  // Fake only: a key this answers true for fails to write, as a full disk would.
+  rejectPut?: (key: string) => boolean;
   kv: KvStorage;
   transactionSync<T>(callback: () => T): T;
   setAlarm(scheduledTime: number): Promise<void>;
@@ -22,7 +24,7 @@ export interface DurableObjectState {
 export const createStorage = (): DurableObjectStorage => {
   const values = new Map<string, unknown>();
   let alarm: number | null = null;
-  return {
+  const storage: DurableObjectStorage = {
     setAlarm: async (scheduledTime) => void (alarm = scheduledTime),
     deleteAlarm: async () => void (alarm = null),
     getAlarm: async () => alarm,
@@ -45,10 +47,14 @@ export const createStorage = (): DurableObjectStorage => {
         const value = values.get(key);
         return value === undefined ? undefined : (structuredClone(value) as T);
       },
-      put: (key, value) => void values.set(key, structuredClone(value)),
+      put: (key, value) => {
+        if (storage.rejectPut?.(key)) throw new Error("disk full");
+        values.set(key, structuredClone(value));
+      },
       delete: (key) => values.delete(key),
     },
   };
+  return storage;
 };
 
 export class DurableObject<Env = unknown> {

@@ -22,13 +22,15 @@ const flip = (meta: HTMLMetaElement): void => {
   });
 };
 
-export const installViewportNudge = (): (() => void) => {
+export const installViewportNudge = ({
+  visibilityState = () => document.visibilityState,
+}: { visibilityState?: () => DocumentVisibilityState } = {}): (() => void) => {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
   if (!meta?.content.includes(WIDGET)) return () => {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   const schedule = (): void => {
     clearTimeout(timer);
-    if (document.visibilityState !== "visible") return;
+    if (visibilityState() !== "visible") return;
     timer = setTimeout(() => {
       // With the keyboard up, the flip would let it cover the field for two frames.
       if (!isTypingTarget(document.activeElement)) flip(meta);

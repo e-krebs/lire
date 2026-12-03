@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { AndroidAppLink } from "client/components/app/android/AndroidAppLink";
+import { PlatformProvider } from "client/hooks/usePlatform";
 
 const ui = {
   get link() {
@@ -8,21 +9,21 @@ const ui = {
   },
 };
 
+const renderLink = ({ userAgent }: { userAgent: string }) =>
+  render(
+    <PlatformProvider userAgent={userAgent}>
+      <AndroidAppLink />
+    </PlatformProvider>,
+  );
+
 describe("AndroidAppLink", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     window.history.replaceState({}, "", "/");
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("links to the Play Store in an Android browser", () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
-      "Mozilla/5.0 (Linux; Android 14) Chrome/130",
-    );
-    render(<AndroidAppLink />);
+    renderLink({ userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/130" });
 
     const link = ui.link;
     expect(link).toHaveAttribute(
@@ -34,8 +35,7 @@ describe("AndroidAppLink", () => {
   });
 
   it("renders nothing on desktop", () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Macintosh) Safari/605");
-    const { container } = render(<AndroidAppLink />);
+    const { container } = renderLink({ userAgent: "Mozilla/5.0 (Macintosh) Safari/605" });
 
     expect(ui.link).toBeNull();
     expect(container).toBeEmptyDOMElement();

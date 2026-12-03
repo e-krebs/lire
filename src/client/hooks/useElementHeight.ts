@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { useMeasureHeight } from "client/hooks/useMeasure";
 
 interface ElementHeight {
   attach: (element: HTMLElement | null) => void;
@@ -7,6 +8,7 @@ interface ElementHeight {
 }
 
 export const useElementHeight = (): ElementHeight => {
+  const measure = useMeasureHeight();
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [height, setHeight] = useState(0);
 
@@ -15,7 +17,7 @@ export const useElementHeight = (): ElementHeight => {
 
     // Zero means hidden (the phone's list behind the reader): keep the last height, as the width hook does.
     const update = () => {
-      const next = element.offsetHeight;
+      const next = measure(element);
       if (next === 0) return;
       setHeight(next);
     };
@@ -31,7 +33,7 @@ export const useElementHeight = (): ElementHeight => {
     return () => {
       observer.disconnect();
     };
-  }, [element]);
+  }, [element, measure]);
 
   return { attach: setElement, height };
 };

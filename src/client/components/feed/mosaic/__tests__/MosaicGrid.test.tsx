@@ -21,6 +21,8 @@ import { keys } from "client/api/keys";
 import { useMark } from "client/api/queries";
 import { fixtureBackend } from "test/fixtureBackend";
 import { server } from "test/msw";
+import { MeasureProvider } from "client/hooks/useMeasure";
+import { VisibilityProvider } from "client/hooks/useVisibility";
 import { setViewPrefs, useViewPrefs } from "client/utils/viewPrefs";
 import { MosaicGrid } from "../MosaicGrid";
 
@@ -80,6 +82,8 @@ class NoIntersectionObserver {
   disconnect(): void {}
 }
 
+let visibility: DocumentVisibilityState = "visible";
+
 const setup = ({
   client,
   observer = NoIntersectionObserver,
@@ -87,6 +91,7 @@ const setup = ({
   pane = false,
   readerOpen = false,
   leading,
+  leadingHeight = 0,
 }: {
   client: QueryClient;
   observer?: unknown;
@@ -94,6 +99,7 @@ const setup = ({
   pane?: boolean;
   readerOpen?: boolean;
   leading?: ReactNode;
+  leadingHeight?: number;
 }) => {
   vi.stubGlobal("IntersectionObserver", observer);
   const rootRoute = createRootRoute();
@@ -120,13 +126,17 @@ const setup = ({
   });
   const view = render(
     <QueryClientProvider client={client}>
-      {pane ? (
-        <div className="scroll-pane" data-testid="pane">
-          <RouterProvider router={router} />
-        </div>
-      ) : (
-        <RouterProvider router={router} />
-      )}
+      <VisibilityProvider read={() => visibility}>
+        <MeasureProvider height={() => leadingHeight}>
+          {pane ? (
+            <div className="scroll-pane" data-testid="pane">
+              <RouterProvider router={router} />
+            </div>
+          ) : (
+            <RouterProvider router={router} />
+          )}
+        </MeasureProvider>
+      </VisibilityProvider>
     </QueryClientProvider>,
   );
   const card = (entryId: string) =>
@@ -585,13 +595,11 @@ describe("MosaicGrid", () => {
     };
     // Hidden for over a minute, then visible again.
     const returnToTheApp = () => {
-      let state: DocumentVisibilityState = "hidden";
-      vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
-      const now = Date.now();
-      const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      visibility = "hidden";
       document.dispatchEvent(new Event("visibilitychange"));
-      clock.mockReturnValue(now + 61_000);
-      state = "visible";
+      vi.setSystemTime(Date.now() + 61_000);
+      visibility = "visible";
       document.dispatchEvent(new Event("visibilitychange"));
     };
 
@@ -917,15 +925,10 @@ describe("MosaicGrid", () => {
   describe("when a leading card is passed in", () => {
     const card = <p data-testid="leading">Checklist</p>;
 
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it("places it as the first tile, above the entries, at its measured height", async () => {
       vi.stubEnv("VITE_API_MODE", "mock");
       resetFixtureState();
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(120);
-      const { view } = setup({ client: newQueryClient(), leading: card });
+      const { view } = setup({ client: newQueryClient(), leading: card, leadingHeight: 120 });
       await ui.unreadToggles(view);
       const leading = ui.leadingCard(view);
       const slot = leading.parentElement;
@@ -940,8 +943,7 @@ describe("MosaicGrid", () => {
     it("steps over the card with the arrow keys", async () => {
       vi.stubEnv("VITE_API_MODE", "mock");
       resetFixtureState();
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(120);
-      const { view } = setup({ client: newQueryClient(), leading: card });
+      const { view } = setup({ client: newQueryClient(), leading: card, leadingHeight: 120 });
       await ui.unreadToggles(view);
       const first = ui.links(view)[0];
       act(() => {

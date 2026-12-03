@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FAKE_USER_ID } from "client/api/adapters/fakeNewsblur";
 import { markQueue } from "client/api/markQueue";
+import { server } from "test/msw";
 import { registerPwa } from "client/utils/pwaUpdate";
 import { SWToast } from "client/components/app/notices/SWToast";
 
@@ -70,10 +73,15 @@ describe("SWToast", () => {
     // applyUpdate arms a 3 s reload fallback; real timers would let it fire in a later test file.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const order: string[] = [];
-    vi.spyOn(markQueue, "flush").mockImplementation(async () => {
-      await Promise.resolve();
-      order.push("flush");
-    });
+    vi.stubEnv("VITE_API_MODE", "real");
+    server.use(
+      http.post("/api/entries/mark", () => {
+        order.push("flush");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await markQueue.setUser({ userId: FAKE_USER_ID });
+    void markQueue.mark({ entryIds: ["101:a"], read: true });
     vi.stubGlobal("navigator", {
       languages: ["en"],
       serviceWorker: {
@@ -94,7 +102,9 @@ describe("SWToast", () => {
 
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(ui.button("Reload"));
 
-    expect(updateSW).toHaveBeenCalledWith(true);
+    await vi.waitFor(() => {
+      expect(updateSW).toHaveBeenCalledWith(true);
+    });
     expect(order).toEqual(["flush", "update"]);
   });
 

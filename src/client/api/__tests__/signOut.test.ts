@@ -1,18 +1,8 @@
 import { QueryObserver } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-  type Mock,
-  type MockInstance,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { server } from "test/msw";
 import { keys } from "client/api/keys";
-import { markQueue } from "client/api/markQueue";
 import { queryClient } from "client/api/queryClient";
 import { signOut } from "client/api/signOut";
 
@@ -20,14 +10,16 @@ const LOGOUT_PATH = "*/api/auth/logout";
 
 describe("signOut", () => {
   let logout: Mock<() => void>;
-  let flush: MockInstance<typeof markQueue.flush>;
-  let clear: MockInstance<typeof markQueue.clear>;
+  let flush: Mock<() => Promise<void>>;
+  let clear: Mock<() => Promise<void>>;
+  let queue: { flush: typeof flush; clear: typeof clear };
 
   beforeEach(() => {
     logout = vi.fn<() => void>();
     queryClient.setQueryData(keys.authStatus, { signedIn: true, userId: 7 });
-    flush = vi.spyOn(markQueue, "flush").mockResolvedValue(undefined);
-    clear = vi.spyOn(markQueue, "clear").mockResolvedValue(undefined);
+    flush = vi.fn<() => Promise<void>>(async () => {});
+    clear = vi.fn<() => Promise<void>>(async () => {});
+    queue = { flush, clear };
   });
 
   afterEach(() => {
@@ -46,7 +38,7 @@ describe("signOut", () => {
     });
 
     it("flushes, logs out, then clears the queue and the cache", async () => {
-      await signOut();
+      await signOut({ queue });
 
       expect(flush.mock.invocationCallOrder[0]).toBeLessThan(logout.mock.invocationCallOrder[0]);
       expect(logout.mock.invocationCallOrder[0]).toBeLessThan(clear.mock.invocationCallOrder[0]);
@@ -56,7 +48,7 @@ describe("signOut", () => {
     it("logs out even when the flush fails", async () => {
       flush.mockRejectedValue(new Error("offline"));
 
-      await signOut();
+      await signOut({ queue });
 
       expect(logout).toHaveBeenCalledOnce();
     });
@@ -68,7 +60,7 @@ describe("signOut", () => {
       });
       const unsubscribe = observer.subscribe(() => {});
 
-      await signOut();
+      await signOut({ queue });
 
       expect(observer.getCurrentResult().data).toEqual({ signedIn: false });
       unsubscribe();
@@ -85,7 +77,7 @@ describe("signOut", () => {
     });
 
     it("throws and clears nothing", async () => {
-      await expect(signOut()).rejects.toBeInstanceOf(Error);
+      await expect(signOut({ queue })).rejects.toBeInstanceOf(Error);
 
       expect(clear).not.toHaveBeenCalled();
       expect(queryClient.getQueryData(keys.authStatus)).toEqual({ signedIn: true, userId: 7 });

@@ -15,13 +15,15 @@ const toSearch = (
 const LOGIN_KEY = "lire:access-login";
 const LOGIN_GUARD_MS = 60_000;
 
-const goToAccessLogin = (): boolean => {
+type LoginStorage = Pick<Storage, "getItem" | "setItem">;
+
+const goToAccessLogin = ({ storage }: { storage: () => LoginStorage }): boolean => {
   try {
-    const last = Number(sessionStorage.getItem(LOGIN_KEY));
+    const last = Number(storage().getItem(LOGIN_KEY));
     if (Date.now() - last < LOGIN_GUARD_MS) return false;
   } catch {}
   try {
-    sessionStorage.setItem(LOGIN_KEY, String(Date.now()));
+    storage().setItem(LOGIN_KEY, String(Date.now()));
   } catch {}
   // The service worker serves the cached shell for page loads, so a reload never reaches Access.
   location.replace("/api/auth/login");
@@ -31,40 +33,45 @@ const goToAccessLogin = (): boolean => {
 let navigating = false;
 
 // Same-origin fetch to the Worker — credentials ride the session cookie.
-export const httpTransport: Transport = async ({ method, path, query, body, keepalive }) => {
-  const url = new URL(`${path}${toSearch(query)}`, location.origin);
-  // The Worker rejects a POST or PATCH without a JSON Content-Type, so a bodiless one sends `{}`.
-  const hasBody = method === "POST" || method === "PATCH";
-  const response = await fetch(url, {
-    method,
-    credentials: "same-origin",
-    redirect: "manual",
-    cache: "no-store",
-    ...(keepalive ? { keepalive } : {}),
-    ...(body !== undefined || hasBody
-      ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }
-      : {}),
-  });
-  if (response.type === "opaqueredirect") {
-    // Access's login host sends no CORS header: restart sign-in through the Worker route.
-    // The page is leaving, so parallel requests must not react.
-    if (navigating || goToAccessLogin()) {
-      navigating = true;
-      return new Promise<never>(() => {});
+/** @public Built per test; production uses the shared `httpTransport`. */
+export const createHttpTransport =
+  ({ storage }: { storage: () => LoginStorage }): Transport =>
+  async ({ method, path, query, body, keepalive }) => {
+    const url = new URL(`${path}${toSearch(query)}`, location.origin);
+    // The Worker rejects a POST or PATCH without a JSON Content-Type, so a bodiless one sends `{}`.
+    const hasBody = method === "POST" || method === "PATCH";
+    const response = await fetch(url, {
+      method,
+      credentials: "same-origin",
+      redirect: "manual",
+      cache: "no-store",
+      ...(keepalive ? { keepalive } : {}),
+      ...(body !== undefined || hasBody
+        ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }
+        : {}),
+    });
+    if (response.type === "opaqueredirect") {
+      // Access's login host sends no CORS header: restart sign-in through the Worker route.
+      // The page is leaving, so parallel requests must not react.
+      if (navigating || goToAccessLogin({ storage })) {
+        navigating = true;
+        return new Promise<never>(() => {});
+      }
+      return {
+        status: 401,
+        json: async () => {
+          await Promise.resolve();
+          return null;
+        },
+      };
     }
     return {
-      status: 401,
-      json: async () => {
-        await Promise.resolve();
-        return null;
+      status: response.status,
+      json: async (): Promise<unknown> => {
+        const text = await response.text();
+        return text === "" ? null : JSON.parse(text);
       },
     };
-  }
-  return {
-    status: response.status,
-    json: async (): Promise<unknown> => {
-      const text = await response.text();
-      return text === "" ? null : JSON.parse(text);
-    },
   };
-};
+
+export const httpTransport = createHttpTransport({ storage: () => sessionStorage });
