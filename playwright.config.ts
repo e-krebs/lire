@@ -11,7 +11,8 @@ const desktop = { ...devices["Desktop Chrome"], viewport: { width: 1440, height:
 // `yarn dev` pins port 3000 and Vite would drift to the next free port, so each extra server
 // names its own and fails fast when it is taken.
 const devServer = ({ port, env }: { port: number; env: Record<string, string> }) => ({
-  command: `yarn vite dev --host --port ${port} --strictPort`,
+  command: `yarn vite dev --host --port ${port} --strictPort --bypass-lock`,
+  // Vite 8.4 locks one dev server per project; the e2e servers run side by side.
   // The webServer env beats .env.local, which Vite reads only for unset variables.
   env: { ...process.env, ...env } as Record<string, string>,
   url: `http://localhost:${port}`,
@@ -110,7 +111,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "yarn dev",
+      command: "yarn dev --bypass-lock",
       // The synthetic data, whatever a recording left in fixtures/real/.
       env: { ...process.env, VITE_FIXTURES: "seed" },
       url: SEED_URL,
