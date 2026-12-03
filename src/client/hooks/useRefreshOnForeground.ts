@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useVisibility } from "client/hooks/useVisibility";
 
 const HIDDEN_REFRESH_MS = 60_000;
 
@@ -7,6 +8,7 @@ export const useRefreshOnForeground = ({
 }: {
   onForeground: () => Promise<void>;
 }): void => {
+  const visibilityState = useVisibility();
   const latest = useRef(onForeground);
   useEffect(() => {
     latest.current = onForeground;
@@ -15,7 +17,7 @@ export const useRefreshOnForeground = ({
     let hiddenAt: number | undefined;
     let running = false;
     const onChange = (): void => {
-      if (document.visibilityState === "hidden") {
+      if (visibilityState() === "hidden") {
         hiddenAt ??= Date.now();
         return;
       }
@@ -34,5 +36,5 @@ export const useRefreshOnForeground = ({
     return () => {
       document.removeEventListener("visibilitychange", onChange);
     };
-  }, []);
+  }, [visibilityState]);
 };

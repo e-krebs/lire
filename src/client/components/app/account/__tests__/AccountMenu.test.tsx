@@ -144,8 +144,7 @@ describe("AccountMenu", () => {
   });
 
   it("shows the Android app link in an Android browser", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(androidUserAgent);
-    renderApp({ url: "/subscriptions" });
+    renderApp({ url: "/subscriptions", userAgent: androidUserAgent });
 
     await ui.accountButton;
     expect(ui.androidAppLink).toBeInTheDocument();
@@ -159,9 +158,8 @@ describe("AccountMenu", () => {
   });
 
   it("hides the Android app link inside the Android app", async () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(androidUserAgent);
     window.history.replaceState({}, "", "/?source=twa");
-    renderApp({ url: "/subscriptions" });
+    renderApp({ url: "/subscriptions", userAgent: androidUserAgent });
 
     await ui.accountButton;
     expect(ui.androidAppLink).toBeNull();
@@ -244,9 +242,8 @@ describe("AccountMenu", () => {
     });
 
     it("hides the install row inside Android Chrome, where the Android app link stands in", async () => {
-      vi.spyOn(navigator, "userAgent", "get").mockReturnValue(androidUserAgent);
       offerInstall();
-      renderApp({ url: "/subscriptions" });
+      renderApp({ url: "/subscriptions", userAgent: androidUserAgent });
 
       await ui.accountButton;
       await vi.waitFor(() => {

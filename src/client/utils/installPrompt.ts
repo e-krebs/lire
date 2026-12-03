@@ -1,6 +1,7 @@
 // The browser's install prompt, kept from the moment it fires so a button can show it later.
 
 import { useSyncExternalStore } from "react";
+import { usePlatform } from "client/hooks/usePlatform";
 import { isIOS, isInstalled, isTWA } from "client/utils/externalLinks";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -136,7 +137,9 @@ export const useInstallPrompt = (): {
     () => dismissed,
     () => false,
   );
-  const iosEligible = isIOS() && !isInstalledApp() && !installed && deferred === undefined;
+  const { userAgent } = usePlatform();
+  const iosEligible =
+    isIOS({ userAgent }) && !isInstalledApp() && !installed && deferred === undefined;
   return {
     canInstall: deferred !== undefined,
     installed,

@@ -233,7 +233,22 @@ Allowed: MSW handlers with `server.use` at the network boundary, Playwright `pag
 for callback props, `vi.stubGlobal` and `vi.stubEnv` for jsdom and env gaps, fake timers, and real
 inputs such as an `env` object whose getter throws instead of a spy.
 
-For layout values jsdom lacks, use `Object.defineProperty` on `HTMLElement.prototype` in
+Where a test needs a value jsdom fixes, the code reads it through a seam and the test passes a
+plain value:
+
+| Value | Seam | Test passes |
+|---|---|---|
+| `navigator.userAgent` | `usePlatform` and `PlatformProvider` (`isIOS` and `isAndroidBrowser` take a `userAgent` option); `renderApp({ userAgent })` | a user-agent string |
+| `document.visibilityState` | `useVisibility` and `VisibilityProvider`; `installViewportNudge({ visibilityState })` | a function that reads a local variable; the test still dispatches `visibilitychange` on the real `document` |
+| `HTMLElement.offsetHeight` | `useMeasureHeight` and `MeasureProvider`, read by `useElementHeight` | a function that returns the height |
+| `sessionStorage` in the transport | `createHttpTransport({ storage })` | an object with `getItem` and `setItem` |
+| the read-mark queue in sign-out and the list fetch | `signOut({ queue })`, `createSendQueuedReads({ queue, replayed })` | a plain object with the methods used |
+| Durable Object storage | the fake from `createStorage()`, whose `rejectPut` makes the writes it names fail | `state.storage.rejectPut = (key) => key === "tokens"` |
+
+For `Date.now`, use fake timers with `vi.useFakeTimers({ toFake: ["Date"] })` and `vi.setSystemTime`.
+To make a singleton's request fail or hang, answer it with an MSW handler.
+
+For other layout values jsdom lacks, use `Object.defineProperty` on `HTMLElement.prototype` in
 `setup()`:
 
 ```ts
