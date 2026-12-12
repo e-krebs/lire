@@ -28,6 +28,11 @@ export const LIBRARIES: readonly Library[] = [
     homepage: "https://tanstack.com",
   },
   {
+    label: "workbox-window",
+    license: "MIT",
+    homepage: "https://github.com/GoogleChrome/workbox",
+  },
+  {
     label: "Zod",
     license: "MIT",
     homepage: "https://zod.dev",
