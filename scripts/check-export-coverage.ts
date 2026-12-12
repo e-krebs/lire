@@ -29,7 +29,9 @@ const findExports = (source: string): Export[] => {
     const [value, valueLine] =
       head[2] === undefined ? [(lines[index + 1] ?? "").trim(), line + 1] : [head[2], line];
     const name = head[1] ?? "default";
-    if (FUNCTION_VALUE.test(value)) return [{ name, line: valueLine, matchLines: [valueLine] }];
+    // A curried arrow's outer function is declared on the `export` line, its body on the next.
+    if (FUNCTION_VALUE.test(value))
+      return [{ name, line: valueLine, matchLines: [line, valueLine] }];
     const wrapped = WRAPPED_VALUE.exec(value);
     if (!wrapped) return [];
     // A long wrapper call is broken the same way, and v8 maps its function to either line.
