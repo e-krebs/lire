@@ -10,7 +10,7 @@ export interface PwaState {
   offlineReady: boolean;
 }
 
-interface RegisterOptions {
+export interface RegisterOptions {
   immediate: boolean;
   onNeedRefresh: () => void;
   onOfflineReady: () => void;
@@ -72,7 +72,7 @@ export const applyUpdate = async (): Promise<void> => {
     "serviceWorker" in navigator
       ? await navigator.serviceWorker.getRegistration().catch(() => undefined)
       : undefined;
-  // Without a waiting worker or a controller, vite-plugin-pwa never reloads.
+  // Without a waiting worker or a controller, the update cannot trigger a reload.
   if (!updateSW || !registration?.waiting || !navigator.serviceWorker.controller) {
     window.location.reload();
     return;
