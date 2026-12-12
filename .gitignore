@@ -44,9 +44,6 @@ coverage
 dist
 dist-e2e
 
-# vite-plugin-pwa devOptions.enabled dev-mode service worker
-dev-dist
-
 # TanStack Router plugin scratch dir
 .tanstack/
 

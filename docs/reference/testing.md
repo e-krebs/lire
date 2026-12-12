@@ -244,6 +244,7 @@ plain value:
 | `sessionStorage` in the transport | `createHttpTransport({ storage })` | an object with `getItem` and `setItem` |
 | the read-mark queue in sign-out and the list fetch | `signOut({ queue })`, `createSendQueuedReads({ queue, replayed })` | a plain object with the methods used |
 | Durable Object storage | the fake from `createStorage()`, whose `rejectPut` makes the writes it names fail | `state.storage.rejectPut = (key) => key === "tokens"` |
+| the `workbox-window` module | `registerSW(options, { loadWorkbox })`, which defaults to a dynamic import of `workbox-window` | a function that returns a fake `Workbox` class |
 
 For `Date.now`, use fake timers with `vi.useFakeTimers({ toFake: ["Date"] })` and `vi.setSystemTime`.
 To make a singleton's request fail or hang, answer it with an MSW handler.

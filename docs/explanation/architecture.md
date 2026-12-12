@@ -282,7 +282,7 @@ The host, visibility and Pages project rows are in [deploy.md](../how-to/deploy.
 
 Storybook ([.storybook/](../../.storybook/)) is its own surface, built and deployed apart from the
 app by its own CI jobs ([ci.yml](../../.github/workflows/ci.yml)). Its Vite config drops the app's
-route generator, PWA plugin and second React plugin
+route generator, service worker plugin and second React plugin
 ([main.ts](../../.storybook/main.ts)), because those only make sense for the real app. Stories
 double as tests: the `storybook` Vitest project runs them in a browser with the a11y addon. A
 `locale` toolbar global switches every story between English and French. The Docs pages follow the
@@ -298,14 +298,19 @@ fixtures, which the gate checks rather than assumes.
 
 ## PWA
 
-[vite.config.ts](../../vite.config.ts) builds the service worker through `vite-plugin-pwa` in
-`injectManifest` mode from [sw.ts](../../src/client/sw.ts). The worker precaches the built assets
+[vite.config.ts](../../vite.config.ts) runs the service worker plugin
+([serviceWorker.ts](../../scripts/vite/serviceWorker.ts)), which builds [sw.ts](../../src/client/sw.ts)
+with a nested Vite build after the main build and injects the precache list. The manifest is the
+static [manifest.webmanifest](../../public/manifest.webmanifest), and
+[registerSW.ts](../../src/client/utils/registerSW.ts) registers the worker with `workbox-window`.
+The plugin replaces the earlier PWA plugin, whose `workbox-build` pulled outdated `glob` and
+`minimatch` versions, and the worker already used the Workbox runtime packages directly. `yarn dev` runs no
+worker: `registerSW` only unregisters any worker left from an earlier build. The worker precaches the built assets
 and falls back to `index.html` for navigation. The NewsBlur logo and the two Google Play badges are
 imported from `src/client/assets/`, so the worker precaches them with the rest of the build. The fallback denylists `/api/`, because the Worker
 redirects through `/api/auth/login` and `/api/auth/callback`: if the service worker answered that navigation with the
 SPA shell, the sign-in would never run. It also denylists `/cdn-cgi/`: Access returns from its login
-to `/cdn-cgi/access/authorized`, which sets the session cookie, and the SPA shell would swallow it. In dev the manifest is nearly empty, so the fallback route is
-skipped there.
+to `/cdn-cgi/access/authorized`, which sets the session cookie, and the SPA shell would swallow it. Because `yarn dev` runs no worker, the fallback route is never exercised there.
 
 The worker also holds a `sync` handler. Marks, read and unread, wait in an IndexedDB store
 ([markStore.ts](../../src/client/api/markStore.ts)) that the page and the worker share. The

@@ -2,12 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { registerSW } from "virtual:pwa-register";
 import { router } from "./router";
 import { queryClient } from "./api/queryClient";
 import { installExternalLinks } from "./utils/externalLinks";
 import { listenForInstallPrompt } from "./utils/installPrompt";
 import { registerPwa } from "./utils/pwaUpdate";
+import { registerSW } from "./utils/registerSW";
 import { installViewportNudge } from "./utils/viewportNudge";
 import "./styles.css";
 
