@@ -227,13 +227,16 @@ describe("NewsblurAuth tokens", () => {
         const body = JSON.stringify({ access_token: "refreshed", refresh_token: "rotated" });
         if (phase === "fetch") return new Response(body);
         return new Response(
-          new ReadableStream({
-            async pull(controller) {
-              await auth().setSession(newer);
-              controller.enqueue(new TextEncoder().encode(body));
-              controller.close();
+          new ReadableStream(
+            {
+              async pull(controller) {
+                await auth().setSession(newer);
+                controller.enqueue(new TextEncoder().encode(body));
+                controller.close();
+              },
             },
-          }),
+            { highWaterMark: 0 },
+          ),
         );
       });
       expect(await auth().refreshSession({ revision: credential.revision })).toEqual(newer);
