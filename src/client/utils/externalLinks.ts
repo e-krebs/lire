@@ -49,8 +49,8 @@ const TWA_BROWSERS: Browser[] = [
 const IN_APP_HOSTS = ["cloudflareaccess.com"];
 
 // iPadOS reports itself as a Mac, so touch support tells them apart.
-export const isIOS = (): boolean =>
-  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+export const isIOS = ({ userAgent = navigator.userAgent }: { userAgent?: string } = {}): boolean =>
+  /iPad|iPhone|iPod/.test(userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 // Only the launch page knows it runs in the TWA, so the session keeps it. The launch URL carries

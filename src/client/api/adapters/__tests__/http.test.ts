@@ -19,8 +19,8 @@ const setup = async () => {
   vi.stubGlobal("location", { origin: "http://localhost", replace });
   const fetchMock = vi.fn<(url: URL, init: RequestInit) => Promise<unknown>>();
   vi.stubGlobal("fetch", fetchMock);
-  const { httpTransport } = await import("../http");
-  return { replace, fetchMock, httpTransport };
+  const { httpTransport, createHttpTransport } = await import("../http");
+  return { replace, fetchMock, httpTransport, createHttpTransport };
 };
 
 const settledState = async (promise: Promise<unknown>) =>
@@ -104,13 +104,13 @@ describe("httpTransport", () => {
   });
 
   it("still navigates when sessionStorage throws", async () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    const blocked = () => {
       throw new Error("blocked");
+    };
+    const { fetchMock, createHttpTransport, replace } = await setup();
+    const httpTransport = createHttpTransport({
+      storage: () => ({ getItem: blocked, setItem: blocked }),
     });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    const { fetchMock, httpTransport, replace } = await setup();
     fetchMock.mockResolvedValue(redirected());
     expect(await settledState(httpTransport(get))).toBe("pending");
     expect(replace).toHaveBeenCalledExactlyOnceWith("/api/auth/login");

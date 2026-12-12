@@ -5,8 +5,9 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SignIn, type SignInProps } from "client/components/app/auth/SignIn";
+import { PlatformProvider } from "client/hooks/usePlatform";
 import { setLocalePreference } from "client/i18n/locale";
 
 const ui = {
@@ -45,11 +46,17 @@ const renderSignIn = async (props: SignInProps = {}) => {
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   await router.load();
-  return render(<RouterProvider router={router} />);
+  return render(
+    <PlatformProvider userAgent={userAgent}>
+      <RouterProvider router={router} />
+    </PlatformProvider>,
+  );
 };
 
-const setUserAgent = (userAgent: string) =>
-  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+let userAgent = DESKTOP_UA;
+const setUserAgent = (next: string) => {
+  userAgent = next;
+};
 
 describe("SignIn", () => {
   beforeEach(() => {
@@ -60,7 +67,6 @@ describe("SignIn", () => {
 
   afterEach(() => {
     setLocalePreference("system");
-    vi.restoreAllMocks();
     window.sessionStorage.clear();
     window.history.replaceState({}, "", "/");
   });

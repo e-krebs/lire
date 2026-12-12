@@ -1,26 +1,40 @@
 import { renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VisibilityProvider } from "../useVisibility";
 import { useRefreshOnForeground } from "../useRefreshOnForeground";
 
+let visibility: DocumentVisibilityState = "visible";
+
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <VisibilityProvider read={() => visibility}>{children}</VisibilityProvider>
+);
+
+const renderForeground = ({ onForeground }: { onForeground: () => Promise<void> }) =>
+  renderHook(
+    () => {
+      useRefreshOnForeground({ onForeground });
+    },
+    { wrapper },
+  );
+
 const setVisibility = (state: "hidden" | "visible") => {
-  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+  visibility = state;
   document.dispatchEvent(new Event("visibilitychange"));
 };
 
 describe("useRefreshOnForeground", () => {
   beforeEach(() => {
+    visibility = "visible";
     vi.useFakeTimers();
   });
   afterEach(() => {
-    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
   it("refreshes after more than 60 s hidden", () => {
     const onForeground = vi.fn<() => Promise<void>>().mockResolvedValue();
-    renderHook(() => {
-      useRefreshOnForeground({ onForeground });
-    });
+    renderForeground({ onForeground });
 
     setVisibility("hidden");
     vi.advanceTimersByTime(61_000);
@@ -31,9 +45,7 @@ describe("useRefreshOnForeground", () => {
 
   it("stays quiet after a short absence", () => {
     const onForeground = vi.fn<() => Promise<void>>().mockResolvedValue();
-    renderHook(() => {
-      useRefreshOnForeground({ onForeground });
-    });
+    renderForeground({ onForeground });
 
     setVisibility("hidden");
     vi.advanceTimersByTime(30_000);
@@ -44,9 +56,7 @@ describe("useRefreshOnForeground", () => {
 
   it("stays quiet at exactly 60 s and refreshes just past it", () => {
     const onForeground = vi.fn<() => Promise<void>>().mockResolvedValue();
-    renderHook(() => {
-      useRefreshOnForeground({ onForeground });
-    });
+    renderForeground({ onForeground });
 
     setVisibility("hidden");
     vi.advanceTimersByTime(60_000);
@@ -61,9 +71,7 @@ describe("useRefreshOnForeground", () => {
 
   it("removes the listener on unmount", () => {
     const onForeground = vi.fn<() => Promise<void>>().mockResolvedValue();
-    const { unmount } = renderHook(() => {
-      useRefreshOnForeground({ onForeground });
-    });
+    const { unmount } = renderForeground({ onForeground });
     unmount();
 
     setVisibility("hidden");
@@ -75,9 +83,7 @@ describe("useRefreshOnForeground", () => {
 
   it("refreshes again on a second cycle once the first refresh is done", async () => {
     const onForeground = vi.fn<() => Promise<void>>().mockResolvedValue();
-    renderHook(() => {
-      useRefreshOnForeground({ onForeground });
-    });
+    renderForeground({ onForeground });
 
     for (let cycle = 0; cycle < 2; cycle++) {
       setVisibility("hidden");
@@ -92,9 +98,7 @@ describe("useRefreshOnForeground", () => {
 
   it("skips a new refresh while the previous one is running", () => {
     const onForeground = vi.fn<() => Promise<void>>().mockReturnValue(new Promise<void>(() => {}));
-    renderHook(() => {
-      useRefreshOnForeground({ onForeground });
-    });
+    renderForeground({ onForeground });
 
     for (let cycle = 0; cycle < 2; cycle++) {
       setVisibility("hidden");
@@ -110,9 +114,7 @@ describe("useRefreshOnForeground", () => {
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new Error("boom"))
       .mockResolvedValue();
-    renderHook(() => {
-      useRefreshOnForeground({ onForeground });
-    });
+    renderForeground({ onForeground });
 
     for (let cycle = 0; cycle < 2; cycle++) {
       setVisibility("hidden");

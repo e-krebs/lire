@@ -224,13 +224,20 @@ describe("NewsblurAuth tokens", () => {
       const newer = { ...credential, accessToken: "new-login", revision: "new-login" };
       vi.stubGlobal("fetch", async () => {
         if (phase === "fetch") await auth().setSession(newer);
-        const response = Response.json({ access_token: "refreshed", refresh_token: "rotated" });
-        if (phase === "body")
-          vi.spyOn(response, "json").mockImplementation(async () => {
-            await auth().setSession(newer);
-            return { access_token: "refreshed", refresh_token: "rotated" };
-          });
-        return response;
+        const body = JSON.stringify({ access_token: "refreshed", refresh_token: "rotated" });
+        if (phase === "fetch") return new Response(body);
+        return new Response(
+          new ReadableStream(
+            {
+              async pull(controller) {
+                await auth().setSession(newer);
+                controller.enqueue(new TextEncoder().encode(body));
+                controller.close();
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+        );
       });
       expect(await auth().refreshSession({ revision: credential.revision })).toEqual(newer);
       expect(await auth().getSession()).toEqual(newer);

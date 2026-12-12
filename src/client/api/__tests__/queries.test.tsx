@@ -555,21 +555,28 @@ describe("queries", () => {
     await waitFor(() => {
       expect(result.current.stream.isSuccess).toBe(true);
     });
-    let release = () => {};
-    const flush = vi.spyOn(markQueue, "flush").mockImplementationOnce(async () => {
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
-    });
+    vi.stubEnv("VITE_API_MODE", "real");
+    const gate = held();
+    let posts = 0;
+    server.use(
+      http.post("/api/entries/mark", async () => {
+        posts++;
+        await gate.wait;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get("*/api/streams/:streamKey/entries", () =>
+        HttpResponse.json({ items: [entry({ id: "101:a" })] }),
+      ),
+    );
+    void markQueue.mark({ entryIds: ["101:b"], read: true });
 
     const pending = result.current.refresh({ queryKey });
-    await Promise.resolve();
-
-    expect(flush).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(posts).toBe(1);
+    });
     expect(client.getQueryState(queryKey)?.fetchStatus).toBe("idle");
-    release();
+    gate.release();
     await act(async () => pending);
-    flush.mockRestore();
   });
 
   describe("when a write is running as the refresh starts", () => {
@@ -655,8 +662,14 @@ describe("queries", () => {
     });
 
     it("does not wait for a pending read mutation", async () => {
+      let posts = 0;
+      server.use(
+        http.post("/api/entries/mark", () => {
+          posts++;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
       const { queryKey, fetchList, result } = setupRefresh();
-      const flush = vi.spyOn(markQueue, "flush").mockResolvedValue();
       try {
         act(() => {
           result.current.mark.mutate({ entryIds: ["101:b"], read: true });
@@ -667,9 +680,8 @@ describe("queries", () => {
 
         await act(async () => result.current.refresh({ queryKey }));
         expect(fetchList).toHaveBeenCalledOnce();
-        expect(result.current.mark.isPending).toBe(true);
+        expect(posts).toBe(1);
       } finally {
-        flush.mockRestore();
         markQueue.reset();
       }
     });
@@ -1477,22 +1489,33 @@ describe("queries", () => {
   });
 
   it("lets a list fetch through after 3 s when a queued read never answers", async () => {
+    const { wrapper } = setup();
+    vi.stubEnv("VITE_API_MODE", "real");
+    const gate = held();
+    server.use(
+      http.post("/api/entries/mark", async () => {
+        await gate.wait;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get("*/api/streams/:streamKey/entries", () =>
+        HttpResponse.json({ items: [entry({ id: "101:a" })] }),
+      ),
+    );
+    void markQueue.mark({ entryIds: ["101:b"], read: true });
     vi.useFakeTimers();
-    const flush = vi
-      .spyOn(markQueue, "flush")
-      .mockImplementation(async () => new Promise<void>(() => {}));
     try {
-      const { wrapper } = setup();
       const { result } = renderHook(() => useStream({ streamKey: techKey }), { wrapper });
 
       await vi.advanceTimersByTimeAsync(2900);
       expect(result.current.fetchStatus).toBe("fetching");
       expect(result.current.isSuccess).toBe(false);
       await vi.advanceTimersByTimeAsync(2000);
-      expect(result.current.isSuccess).toBe(true);
+      await vi.waitFor(() => {
+        expect(result.current.isSuccess).toBe(true);
+      });
     } finally {
-      flush.mockRestore();
       vi.useRealTimers();
+      gate.release();
     }
   });
 
