@@ -6,6 +6,7 @@ interface Platform {
 
 const PlatformContext = createContext<Platform | null>(null);
 
+/** @public Set per test; production uses the default. */
 export const PlatformProvider = ({
   userAgent,
   children,

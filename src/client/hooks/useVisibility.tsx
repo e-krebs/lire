@@ -6,6 +6,7 @@ const readDocument: ReadVisibility = () => document.visibilityState;
 
 const VisibilityContext = createContext<ReadVisibility>(readDocument);
 
+/** @public Set per test; production uses the default. */
 export const VisibilityProvider = ({
   read,
   children,
