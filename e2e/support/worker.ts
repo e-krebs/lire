@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWK } from "jose";
 // Miniflare's own classes: outboundService speaks its undici Request and Response.
-import { Miniflare, Response, type Request } from "miniflare";
+import { convertV4MiniflareOptions, Miniflare, Response, type Request } from "miniflare";
 import { expect, test as base } from "@playwright/test";
 
 // Reserved .test names: every outbound fetch lands in outboundService, and nothing reaches a real
@@ -102,52 +102,54 @@ export const test = base.extend<
   worker: async ({ bundle, keys, workerClientSecret }, use) => {
     const outbound: OutboundCall[] = [];
     const unexpected: string[] = [];
-    const mf = new Miniflare({
-      host: "127.0.0.1",
-      port: 0,
-      modules: true,
-      scriptPath: bundle,
-      // The bundle sits outside the repo, and workerd refuses module paths that climb out of it.
-      modulesRoot: dirname(bundle),
-      // Mirrors wrangler.toml.
-      compatibilityDate: "2025-01-01",
-      durableObjects: { NEWSBLUR_AUTH: { className: "NewsblurAuth", useSQLite: true } },
-      bindings: {
-        NEWSBLUR_HOST,
-        NEWSBLUR_OAUTH_CLIENT_ID: "e2e-client",
-        NEWSBLUR_OAUTH_CLIENT_SECRET: workerClientSecret,
-        ACCESS_TEAM_DOMAIN: TEAM_DOMAIN,
-        ACCESS_AUD: AUDIENCE,
-        ACCESS_ALLOWED_EMAIL: OWNER,
-      },
-      outboundService: async (request: Request) => {
-        if (request.url === `https://${TEAM_DOMAIN}/cdn-cgi/access/certs`) {
-          return Response.json({ keys: [keys.publicJwk] });
-        }
-        const endpoint = new URL(request.url);
-        if (endpoint.origin === NEWSBLUR_HOST) {
-          const call: OutboundCall = {
-            url: request.url,
-            body: await request.clone().text(),
-            cookie: request.headers.get("Cookie"),
-            authorization: request.headers.get("Authorization"),
-          };
-          if (endpoint.pathname === "/oauth/token" && request.method === "POST") {
-            outbound.push(call);
-            return tokenEndpoint(call);
+    const mf = new Miniflare(
+      convertV4MiniflareOptions({
+        host: "127.0.0.1",
+        port: 0,
+        modules: true,
+        scriptPath: bundle,
+        // The bundle sits outside the repo, and workerd refuses module paths that climb out of it.
+        modulesRoot: dirname(bundle),
+        // Mirrors wrangler.toml.
+        compatibilityDate: "2025-01-01",
+        durableObjects: { NEWSBLUR_AUTH: { className: "NewsblurAuth", useSQLite: true } },
+        bindings: {
+          NEWSBLUR_HOST,
+          NEWSBLUR_OAUTH_CLIENT_ID: "e2e-client",
+          NEWSBLUR_OAUTH_CLIENT_SECRET: workerClientSecret,
+          ACCESS_TEAM_DOMAIN: TEAM_DOMAIN,
+          ACCESS_AUD: AUDIENCE,
+          ACCESS_ALLOWED_EMAIL: OWNER,
+        },
+        outboundService: async (request: Request) => {
+          if (request.url === `https://${TEAM_DOMAIN}/cdn-cgi/access/certs`) {
+            return Response.json({ keys: [keys.publicJwk] });
           }
-          if (endpoint.pathname === "/social/load_user_profile" && request.method === "GET") {
-            outbound.push(call);
-            return profileEndpoint(call);
+          const endpoint = new URL(request.url);
+          if (endpoint.origin === NEWSBLUR_HOST) {
+            const call: OutboundCall = {
+              url: request.url,
+              body: await request.clone().text(),
+              cookie: request.headers.get("Cookie"),
+              authorization: request.headers.get("Authorization"),
+            };
+            if (endpoint.pathname === "/oauth/token" && request.method === "POST") {
+              outbound.push(call);
+              return tokenEndpoint(call);
+            }
+            if (endpoint.pathname === "/social/load_user_profile" && request.method === "GET") {
+              outbound.push(call);
+              return profileEndpoint(call);
+            }
+            if (endpoint.pathname === "/reader/feeds" && request.method === "GET") {
+              return Response.json({ share_ext_token: "demo0000", feeds: [], folders: [] });
+            }
           }
-          if (endpoint.pathname === "/reader/feeds" && request.method === "GET") {
-            return Response.json({ share_ext_token: "demo0000", feeds: [], folders: [] });
-          }
-        }
-        unexpected.push(`${request.method} ${request.url}`);
-        return new Response("unexpected outbound fetch", { status: 599 });
-      },
-    });
+          unexpected.push(`${request.method} ${request.url}`);
+          return new Response("unexpected outbound fetch", { status: 599 });
+        },
+      }),
+    );
     try {
       const url = (await mf.ready).origin;
       const ownerToken = await signAccessToken({ key: keys.privateKey });
