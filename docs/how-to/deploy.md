@@ -110,7 +110,7 @@ AppSignal; without the Front-end key it reports no errors; without the log id se
    repository secret `APPSIGNAL_LOG_SOURCE_KEY`. Store the app's Front-end API key (Push & deploy
    settings) as `APPSIGNAL_FRONTEND_API_KEY`.
 3. Generate a secret with `openssl rand -hex 32` and store it as the GitHub repository secret
-   `LOG_ID_SECRET`.
+   `LOG_ID_SECRET`. Keep it available securely for [diagnosis](diagnose-a-user-bug.md).
 4. Redeploy the Worker and verify that AppSignal receives a log. The NDJSON ingestion body has not
    yet been verified against AppSignal. Ask support the questions in
    [ADR 0014](../adr/0014-appsignal-instrumentation.md).

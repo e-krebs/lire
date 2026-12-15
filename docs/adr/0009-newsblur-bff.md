@@ -56,7 +56,7 @@ NewsBlur.
 ## Consequences
 
 - The client never sees provider ids or NewsBlur response shapes.
-- The Worker answers only the routes of the contract and refuses any other path.
+- The Worker answers the contract, sign-in and telemetry routes and refuses other paths.
 - The client and the Worker share the contract module in `src/shared/feedsApi/`, so the two
   cannot drift.
 - A new route is a contract entry plus a handler, reviewed like any code change.

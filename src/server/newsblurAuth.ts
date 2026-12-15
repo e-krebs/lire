@@ -17,6 +17,8 @@ const TOKENS_KEY = "tokens";
 const TOKEN_TTL_MS = 180 * 24 * 60 * 60_000;
 const MAX_TOKENS = 20;
 const STATE_TTL_MS = 600_000;
+const LOG_BUDGET_KEY = "logBudget";
+const LOG_WINDOW_MS = 60_000;
 
 export const OAuthTokenSchema = z.object({
   access_token: z.string().min(1),
@@ -40,6 +42,8 @@ type RefreshResult = StoredCredential | "rate_limited" | "transient" | undefined
 type StoredFeedsCache = { value: FeedsAnswer; expiresAt: number };
 
 type StoredToken = { hash: string; expiresAt: number };
+
+type LogBudget = { start: number; used: number };
 
 const sha256Hex = async (value: string): Promise<string> => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -236,6 +240,16 @@ export class NewsblurAuth extends DurableObject<Env> {
       TOKENS_KEY,
       this.liveTokens(Date.now()).filter((stored) => stored.hash !== hash),
     );
+  }
+
+  // A fixed window: the count restarts once a minute has passed since the window opened.
+  spendLogBudget({ count, limit }: { count: number; limit: number }): boolean {
+    const now = Date.now();
+    const stored = this.ctx.storage.kv.get<LogBudget>(LOG_BUDGET_KEY);
+    const current = stored && now - stored.start < LOG_WINDOW_MS ? stored : { start: now, used: 0 };
+    if (current.used + count > limit) return false;
+    this.ctx.storage.kv.put(LOG_BUDGET_KEY, { start: current.start, used: current.used + count });
+    return true;
   }
 
   private liveTokens(now: number): StoredToken[] {

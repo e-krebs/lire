@@ -4,7 +4,7 @@ import { z } from "zod";
 // so a field the Worker adds later doesn't get silently dropped by an older client.
 
 export const AuthStatusSchema = z
-  .object({ signedIn: z.boolean(), userId: z.number().optional() })
+  .object({ signedIn: z.boolean(), userId: z.number().optional(), logId: z.string().optional() })
   .loose();
 export type AuthStatus = z.infer<typeof AuthStatusSchema>;
 

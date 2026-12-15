@@ -18,7 +18,8 @@ it in every response the Worker returns.
 `GET /api/auth/callback` sets `lire_session=<userId>.<token>`, with `HttpOnly; Secure; SameSite=Lax;
 Path=/api; Max-Age=15552000`. `<userId>` is the NewsBlur user id and `<token>` is opaque. Every
 contract route needs a cookie the Worker holds a token for. Without one, the Worker answers
-`401 sign_in_required`, except `GET /api/auth/status`, which answers `200 { signedIn: false }`.
+`401 sign_in_required`, except `GET /api/auth/status`, which answers `200 { signedIn: false }`. The telemetry routes
+accept signed-out callers as described below.
 
 ## Sign-in routes
 
@@ -36,7 +37,7 @@ folder title, an entry id is the story hash. A stream key is `all`, `read`, `fol
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET | `/api/auth/status` | `{ signedIn, userId }`, `signedIn` true when the cookie is valid and a grant is stored; `userId` is the NewsBlur user id then. Without a valid cookie, `200 { signedIn: false }` |
+| GET | `/api/auth/status` | `{ signedIn, userId, logId? }`, `signedIn` true when the cookie is valid and a grant is stored; `userId` is the NewsBlur user id then; `logId` is present when the secret is set. Without a valid cookie, `200 { signedIn: false }` |
 | GET | `/api/profile` | `{ username, email? }` |
 | GET | `/api/categories` | `[{ id, label, feedIds }]`, ordered by the `lire.categoryOrder` preference |
 | POST | `/api/categories` | Create a category, body `{ label }`. 409 when a category already has the label |
@@ -79,6 +80,19 @@ answers 200, and deletes, marks and preference writes answer 204. Errors are JSO
 and `../../../` in any path, query or body value with 400 `bad_request`, because NewsBlur bans the
 shared IP on either sequence. The response and
 request types are in [types.ts](../../src/shared/feedsApi/types.ts).
+
+## Telemetry routes
+
+`POST /api/log` accepts `{ events: [{ level, event, requestId?, fields? }] }` and answers 204.
+`POST /api/report` accepts `{ requestId?, code?, route, appVersion, note? }` and answers 200
+with `{ reportId }`. The optional request id in either body appears as `clientRequestId` in the
+log. The schemas and allowed values are in [telemetry.ts](../../src/shared/feedsApi/telemetry.ts).
+Route values are patterns, not URLs. The report note is free text, limited to 500 characters.
+
+Both routes require Access, same-origin and JSON checks, but accept signed-out callers. Bodies are
+limited to 8 KiB, and log batches to 1–10 events. Invalid bodies answer 400 and oversized bodies
+413. A fixed one-minute window allows 60 events per signed-in user and 120 across all signed-out
+callers; a report costs one event. Exceeding the limit answers 429 without logging the request.
 
 ## Environment
 

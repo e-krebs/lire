@@ -14,5 +14,8 @@
     "e2e/**/*.ts"
   ],
   "ignoreDependencies": ["cloudflare", "@vitest/expect"],
-  "ignoreBinaries": ["vite"]
+  "ignoreBinaries": ["vite"],
+  "ignoreIssues": {
+    "src/shared/feedsApi/telemetry.ts": ["exports", "types"]
+  }
 }
