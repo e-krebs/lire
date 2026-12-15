@@ -66,8 +66,10 @@ A failure at any step answers `302` to `/?signin=<cause>`. The cause is `denied`
 on NewsBlur, `expired` when the `state` is missing, mismatched, expired or replayed, and `failed` for
 anything else. The client reads the parameter once, shows the matching `SignIn` variant and removes
 the parameter from the URL. The failure sets no `lire_session` cookie and clears the `state` cookie.
-The Worker logs the failed step and an upstream status or error name (`wrangler tail` shows it),
-never a code or a token. The PWA service worker does not answer `/api/` navigations (see
+The Worker logs the failed step and an upstream status or error name, never an authorization code
+or token. The line appears in Worker logs and, when configured, AppSignal. OAuth callback lines
+have no log id. See [ADR 0014](../adr/0014-appsignal-instrumentation.md).
+The PWA service worker does not answer `/api/` navigations (see
 [architecture.md](architecture.md#pwa)), so these routes always reach the Worker.
 
 A later `sign_in_required` after the page has seen a signed-in user id shows a session-ended message

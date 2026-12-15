@@ -207,6 +207,11 @@ NewsBlur. A new route is a contract entry plus a handler. The contract bounds wh
 or buggy client can do with the owner's session: it cannot reach any other NewsBlur endpoint. The
 Worker answers with its own JSON, never with upstream headers.
 
+The Worker batches structured log lines per request and sends them to AppSignal with `fetch`
+through `waitUntil` when configured. It also writes the lines to its console. A request id links
+lines to the response; a verified session can add a pseudonymous log id. The sender and privacy
+trade-offs are in [ADR 0014](../adr/0014-appsignal-instrumentation.md).
+
 Web feeds, which NewsBlur builds from a page that is not a feed, take an asynchronous analysis. The
 client posts the page URL to `/api/webfeeds/analyze`, which answers a `requestId`, or a `feedUrl`
 alone when the page is already a feed, and the client then subscribes through the ordinary feed

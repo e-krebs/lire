@@ -10,6 +10,9 @@ serves the cached shell for page loads. The routes are the Lire contract in
 Every `/api/` response carries `Cache-Control: no-store`, and the client adapter reads with
 `cache: "no-store"`, so no HTTP cache serves a stale list.
 
+The Worker accepts a UUID in `X-Request-Id`, or generates one when absent or invalid, and echoes
+it in every response the Worker returns.
+
 ## Session cookie
 
 `GET /api/auth/callback` sets `lire_session=<userId>.<token>`, with `HttpOnly; Secure; SameSite=Lax;
@@ -93,6 +96,9 @@ Names and roles only.
 | `ACCESS_TEAM_DOMAIN` | Worker var | Access team domain that issues the JWT |
 | `ACCESS_AUD` | Worker var | Expected JWT audience |
 | `ACCESS_ALLOWED_EMAIL` | Worker secret | Owner email pin, set by CI from a GitHub secret |
+| `APPSIGNAL_LOG_SOURCE_KEY` | Worker secret | Optional AppSignal log ingestion key |
+| `APPSIGNAL_FRONTEND_API_KEY` | Worker secret | Optional AppSignal Front-end key for unexpected-error reports |
+| `LOG_ID_SECRET` | Worker secret | Optional HMAC key for stable log ids |
 | `NEWSBLUR_AUTH` | Worker binding | Durable Object namespace holding each user's NewsBlur grant, the hashes of the browser tokens, the feed-list cache and the onboarding state |
 | `E2E_COVERAGE` | test | `1` turns on Playwright coverage |
 | `COVERAGE_DIR` | test | Output directory of the Vitest coverage scripts |

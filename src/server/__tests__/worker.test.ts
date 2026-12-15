@@ -1,11 +1,16 @@
 // oxlint-disable typescript/await-thenable -- auth() is a Durable Object stub, whose RPC calls answer promises at runtime
 import { env, runInDurableObject, SELF } from "cloudflare:test";
+import { z } from "zod";
 import { exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWK } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { logIdOf } from "../logId";
 import { AccessError, verifyAccess } from "../access";
+import type { Env } from "../env";
 import type { NewsblurAuth } from "../newsblurAuth";
 
 const ORIGIN = "https://lire.krebs.tech";
+const APPSIGNAL = "https://appsignal-endpoint.net/logs/json";
+const UUID = "0b7f3a52-1c3e-4f4e-9a55-6a0d2f6b8c11";
 const OWNER = "owner@example.com";
 const KID = "test-key";
 const USER_ID = 42;
@@ -35,11 +40,16 @@ const signJwt = async ({
 // The browser's copy of lire_session, which the helpers send unless a test calls anonymous.
 let lireCookie: string | undefined;
 
-const send = async (path: string, init: RequestInit, cookie: string | undefined) => {
+const send = async (
+  path: string,
+  init: RequestInit,
+  cookie: string | undefined,
+  override?: Partial<Env>,
+) => {
   const headers = new Headers(init.headers);
   headers.set("Cf-Access-Jwt-Assertion", ownerJwt);
   if (cookie) headers.set("Cookie", cookie);
-  return SELF.fetch(`${ORIGIN}${path}`, { redirect: "manual", ...init, headers });
+  return SELF.fetch(`${ORIGIN}${path}`, { redirect: "manual", ...init, headers }, override);
 };
 
 const authed = async (path: string, init: RequestInit = {}) => send(path, init, lireCookie);
@@ -183,6 +193,53 @@ describe("worker", () => {
   // The server project has no setup file, so the fetch stub is undone here.
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  describe("when a request carries an id", () => {
+    it("echoes a UUID on 404 and 403 responses", async () => {
+      await setup();
+      const headers = { "X-Request-Id": UUID };
+      expect(
+        (await SELF.fetch("http://example.com/", { headers })).headers.get("X-Request-Id"),
+      ).toBe(UUID);
+      const denied = await SELF.fetch(`${ORIGIN}/api/auth/status`, { headers });
+      expect(denied.status).toBe(403);
+      expect(denied.headers.get("X-Request-Id")).toBe(UUID);
+    });
+
+    it("replaces a bad id and mints one when absent", async () => {
+      await setup();
+      const bad = await SELF.fetch("http://example.com/", { headers: { "X-Request-Id": "x y" } });
+      expect(bad.headers.get("X-Request-Id")).toMatch(/^[0-9a-f-]{36}$/);
+      expect(bad.headers.get("X-Request-Id")).not.toBe("x y");
+      const none = await SELF.fetch("http://example.com/");
+      expect(none.headers.get("X-Request-Id")).toMatch(/^[0-9a-f-]{36}$/);
+    });
+  });
+
+  describe("when a signed-in request fails", () => {
+    it("logs an error from an ordinary signed-in request with the log id", async () => {
+      await setup();
+      await signIn();
+      // A BigInt in storage survives the write and breaks the JSON answer, which the worker rethrows.
+      await runInDurableObject(auth(), (_instance, state) => {
+        state.storage.kv.put("onboarding", { done: {}, collapsed: false, dismissed: BigInt(1) });
+      });
+      const lines: string[] = [];
+      const collect = (line: string) => {
+        lines.push(line);
+      };
+      vi.stubGlobal("console", { ...console, log: collect, warn: collect, error: collect });
+      await expect(send("/api/onboarding", {}, lireCookie, { LOG_ID_SECRET: "s" })).rejects.toThrow(
+        "BigInt",
+      );
+      const failure = lines
+        .map((line) => z.record(z.string(), z.unknown()).parse(JSON.parse(line)))
+        .find((entry) => entry.event === "unexpected_worker_error");
+      expect(failure).toMatchObject({
+        logId: await logIdOf({ userId: USER_ID, secret: "s" }),
+      });
+    });
   });
 
   describe("when the request path is not under /api", () => {
@@ -357,8 +414,57 @@ describe("worker", () => {
       const logged = vi.fn<(...args: unknown[]) => void>();
       vi.stubGlobal("console", { ...console, error: logged });
       expectCallbackFailure(await login(), "failed");
-      expect(logged).toHaveBeenCalledWith("oauth callback failed", { step: "token", status: 502 });
+      expect(logged).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(logged.mock.calls[0]?.[0]))).toMatchObject({
+        level: "error",
+        event: "oauth_callback_failed",
+        step: "token",
+        status: 502,
+      });
       expect(JSON.stringify(logged.mock.calls)).not.toContain("code-1");
+    });
+
+    it("sends the log batch to AppSignal without cookie, token or email", async () => {
+      await setup();
+      upstream = () => new Response(null, { status: 502 });
+      vi.stubGlobal("console", { ...console, error: vi.fn<() => void>() });
+      const state = await stateStart();
+      await send(
+        `/api/auth/callback?state=${state.state}&code=code-1&error=${encodeURIComponent("tok-SECRET https://x.test/?a=b owner@example.com")}`,
+        {},
+        [state.cookie, lireCookie].join("; "),
+        { APPSIGNAL_LOG_SOURCE_KEY: "key/1", LOG_ID_SECRET: "s" },
+      );
+      const sent = upstreamCalls.filter((call) => call.url.startsWith(APPSIGNAL));
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.url).toBe(`${APPSIGNAL}?api_key=key%2F1`);
+      const body = sent[0]?.body ?? "";
+      expect(JSON.parse(body.split("\n")[0] ?? "")).toMatchObject({
+        group: "lire-worker",
+        severity: "error",
+        message: "oauth_callback_failed",
+        attributes: { step: "authorize", code: "oauth_error" },
+      });
+      for (const secret of ["SECRET", "x.test", "owner@example.com", "lire_session", "code-1"])
+        expect(body).not.toContain(secret);
+    });
+
+    it("drops a hostile status from the OAuth failure log", async () => {
+      await setup();
+      upstream = () => new Response(null, { status: 502 });
+      const logged = vi.fn<(...args: unknown[]) => void>();
+      vi.stubGlobal("console", { ...console, error: logged });
+      const state = await stateStart();
+      await send(
+        `/api/auth/callback?state=${state.state}&error=access_denied`,
+        {},
+        [state.cookie, lireCookie].join("; "),
+      );
+      const line = z
+        .record(z.string(), z.unknown())
+        .parse(JSON.parse(String(logged.mock.calls[0]?.[0])));
+      expect(line).toMatchObject({ step: "authorize", code: "access_denied" });
+      expect(line).not.toHaveProperty("status");
     });
 
     it("replaces the browser token on repeated login", async () => {
