@@ -12,6 +12,7 @@ export interface TransportRequest {
 
 export interface TransportResponse {
   status: number;
+  requestId?: string;
   json(): Promise<unknown>;
 }
 

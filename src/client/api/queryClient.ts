@@ -1,5 +1,6 @@
-import { MutationCache, QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { ApiError } from "client/api/client";
+import { clientLog } from "client/utils/clientLog";
 import { reportWriteFailure } from "client/utils/writeFailure";
 
 declare module "@tanstack/react-query" {
@@ -30,14 +31,35 @@ const retryDelay = (failureCount: number, error: unknown): number => {
   return Math.min(1000 * 2 ** failureCount, 30 * 1000);
 };
 
+const logRequestFailure = (error: unknown): void => {
+  const apiError = error instanceof ApiError ? error : undefined;
+  const errorName =
+    error instanceof Error && /^\w{1,40}$/.test(error.name) ? error.name : undefined;
+  clientLog({
+    level: "warn",
+    event: "request_failed",
+    requestId: apiError?.requestId,
+    fields: { status: apiError?.status, errorName },
+  });
+};
+
+const createQueryCache = (): QueryCache =>
+  new QueryCache({
+    onError: (error) => {
+      logRequestFailure(error);
+    },
+  });
+
 const createMutationCache = (): MutationCache =>
   new MutationCache({
-    onError: (_error, _variables, _context, mutation) => {
+    onError: (error, _variables, _context, mutation) => {
+      logRequestFailure(error);
       if (mutation.meta?.notifyOnFailure) reportWriteFailure();
     },
   });
 
 export const queryClient = new QueryClient({
+  queryCache: createQueryCache(),
   mutationCache: createMutationCache(),
   defaultOptions: {
     queries: {

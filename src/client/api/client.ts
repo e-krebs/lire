@@ -47,23 +47,27 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: ApiErrorCode;
   readonly retryAfter?: number;
+  readonly requestId?: string;
 
   constructor({
     status,
     code,
     message,
     retryAfter,
+    requestId,
   }: {
     status: number;
     code: ApiErrorCode;
     message?: string;
     retryAfter?: number;
+    requestId?: string;
   }) {
     super(message ?? `API error (${status})`);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.retryAfter = retryAfter;
+    this.requestId = requestId;
   }
 }
 
@@ -103,20 +107,24 @@ const readRetryAfter = async (response: TransportResponse): Promise<number | und
 const performRequest = async (req: TransportRequest): Promise<TransportResponse> => {
   const transport = await loadTransport();
   const response = await transport(req);
+  const { requestId } = response;
 
-  if (response.status === 401) throw new ApiError({ status: 401, code: "sign_in_required" });
+  if (response.status === 401)
+    throw new ApiError({ status: 401, code: "sign_in_required", requestId });
   if (response.status === 403) {
     // Only the web feed subscribe answers 403, for an account without Premium Archive.
-    throw new ApiError({ status: 403, code: "premium_required" });
+    throw new ApiError({ status: 403, code: "premium_required", requestId });
   }
   if (response.status === 429) {
     throw new ApiError({
       status: 429,
       code: "rate_limited",
       retryAfter: await readRetryAfter(response),
+      requestId,
     });
   }
-  if (response.status >= 400) throw new ApiError({ status: response.status, code: "http" });
+  if (response.status >= 400)
+    throw new ApiError({ status: response.status, code: "http", requestId });
 
   return response;
 };
@@ -385,7 +393,6 @@ export const getSunPhase = async ({ tz }: { tz: string }): Promise<SunPhase | nu
     throw error;
   }
 };
-
 export const getAuthStatus = async (): Promise<AuthStatus> => {
   if (isMockMode()) return { signedIn: true, userId: MOCK_USER_ID };
   let response: TransportResponse;

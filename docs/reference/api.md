@@ -11,7 +11,8 @@ Every `/api/` response carries `Cache-Control: no-store`, and the client adapter
 `cache: "no-store"`, so no HTTP cache serves a stale list.
 
 The Worker accepts a UUID in `X-Request-Id`, or generates one when absent or invalid, and echoes
-it in every response the Worker returns.
+it in every response the Worker returns. The client sends a new UUID with each request, and an
+`ApiError` keeps it as `requestId`.
 
 ## Session cookie
 
