@@ -79,6 +79,9 @@ the front. The Version on the Credits page tells which build runs.
 | `NEWSBLUR_HOST` | `[vars]` in wrangler.toml | NewsBlur base URL |
 | `NEWSBLUR_OAUTH_CLIENT_ID` | GitHub repo secret, Worker secret | NewsBlur OAuth client id the Worker signs users in with |
 | `NEWSBLUR_OAUTH_CLIENT_SECRET` | GitHub repo secret, Worker secret | Secret of that OAuth client |
+| `APPSIGNAL_LOG_SOURCE_KEY` | GitHub repo secret, Worker secret | AppSignal ingestion key |
+| `APPSIGNAL_FRONTEND_API_KEY` | GitHub repo secret, Worker secret | AppSignal Front-end API key, reports unexpected Worker errors |
+| `LOG_ID_SECRET` | GitHub repo secret, Worker secret | HMAC key for log ids |
 | `LIRE_KEYSTORE_BASE64` | GitHub repo secret | Android signing keystore, base64 |
 | `LIRE_KEYSTORE_PASSWORD` | GitHub repo secret | Password of that keystore and its `lire` key |
 | `LIRE_PLAY_SERVICE_ACCOUNT_JSON` | GitHub repo secret | Google service account key that uploads the AAB to Play |
@@ -94,6 +97,23 @@ CI passes `ACCESS_ALLOWED_EMAIL`, `NEWSBLUR_OAUTH_CLIENT_ID` and `NEWSBLUR_OAUTH
 fails when `NEWSBLUR_OAUTH_CLIENT_ID` or `NEWSBLUR_OAUTH_CLIENT_SECRET` is empty. `[vars]` come from wrangler.toml on every deploy. A CI deploy fails
 without the pin; a Worker deployed without it trusts the Access policy alone. Never commit a
 secret value.
+
+CI also passes the three AppSignal and log id secrets. The secrets file omits empty values, so a
+missing one does not fail deployment. Without the log source key the Worker does not send logs to
+AppSignal; without the Front-end key it reports no errors; without the log id secret it omits log ids.
+
+## AppSignal
+
+1. Create an AppSignal account and Worker app with EU hosting. Sign the DPA in organization
+   settings and set an alert email.
+2. In AppSignal, under Logging, add a log source (HTTP JSON) and store its key as the GitHub
+   repository secret `APPSIGNAL_LOG_SOURCE_KEY`. Store the app's Front-end API key (Push & deploy
+   settings) as `APPSIGNAL_FRONTEND_API_KEY`.
+3. Generate a secret with `openssl rand -hex 32` and store it as the GitHub repository secret
+   `LOG_ID_SECRET`.
+4. Redeploy the Worker and verify that AppSignal receives a log. The NDJSON ingestion body has not
+   yet been verified against AppSignal. Ask support the questions in
+   [ADR 0014](../adr/0014-appsignal-instrumentation.md).
 
 ## NewsBlur account
 
