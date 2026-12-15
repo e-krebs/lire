@@ -12,6 +12,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@appsignal/javascript@npm:1.6.1":
+  version: 1.6.1
+  resolution: "@appsignal/javascript@npm:1.6.1"
+  dependencies:
+    tslib: "npm:^2.3.0"
+  checksum: 10c0/952e27c945a7c43fd1c2b425294481d5f04e9ab5afcfb76771f22e7b25f32aab5e76a3302c5a22df1d5f010841176d35d974d7f56366c98fafef6d88112f9873
+  languageName: node
+  linkType: hard
+
 "@babel/code-frame@npm:^7.10.4, @babel/code-frame@npm:^7.29.7":
   version: 7.29.7
   resolution: "@babel/code-frame@npm:7.29.7"
@@ -4754,6 +4763,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "lire@workspace:."
   dependencies:
+    "@appsignal/javascript": "npm:1.6.1"
     "@cloudflare/workers-types": "npm:^5.20261203.1"
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
@@ -6367,10 +6377,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tslib@npm:^2.0.0, tslib@npm:^2.4.0, tslib@npm:^2.8.1":
-  version: 2.8.1
-  resolution: "tslib@npm:2.8.1"
-  checksum: 10c0/9c4759110a19c53f992d9aae23aac5ced636e99887b51b9e61def52611732872ff7668757d4e4c61f19691e36f4da981cd9485e869b4a7408d689f6bf1f14e62
+"tslib@npm:^2.0.0, tslib@npm:^2.3.0, tslib@npm:^2.4.0, tslib@npm:^2.8.1":
+  version: 2.9.1
+  resolution: "tslib@npm:2.9.1"
+  checksum: 10c0/8ff46e7a4d19fa62c23483c89cf5ccc3906e742ef6e6d60bd3826b686143b300b4f6f04161cc1cf31a6b11fe70e1058ae4d4e4a108b5c68326d469684736a83c
   languageName: node
   linkType: hard
 

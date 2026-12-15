@@ -63,9 +63,26 @@ const toWorkerRequest = ({ input, init }: { input: RequestInfo | URL; init?: Req
   return request as never;
 };
 
+export const createContext = () => {
+  const pending: Promise<unknown>[] = [];
+  const ctx = { waitUntil: (promise: Promise<unknown>) => void pending.push(promise) };
+  return {
+    ctx: ctx as never as ExecutionContext,
+    settle: async () => {
+      await Promise.all(pending);
+    },
+  };
+};
+
 export const SELF = {
-  fetch: async (input: RequestInfo | URL, init?: RequestInit) =>
-    worker.fetch(toWorkerRequest({ input, init }), env),
+  fetch: async (input: RequestInfo | URL, init?: RequestInit, override?: Partial<Env>) => {
+    const { ctx, settle } = createContext();
+    try {
+      return await worker.fetch(toWorkerRequest({ input, init }), { ...env, ...override }, ctx);
+    } finally {
+      await settle();
+    }
+  },
 };
 
 export const runInDurableObject = async <Result>(

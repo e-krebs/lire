@@ -2,8 +2,12 @@ import { z } from "zod";
 import { handle, rateLimitedBody, type FeedsCache, type OnboardingStore } from "shared/bff/handle";
 import { encodeParams, type NewsblurFetch } from "shared/bff/upstream";
 import { matchRoute } from "shared/feedsApi/routes";
+import type { LogFields } from "shared/feedsApi/telemetry";
 import { AccessError, verifyAccess } from "./access";
 import type { Env } from "./env";
+import { reportUnexpectedError } from "./errorReport";
+import { logIdOf } from "./logId";
+import { createLogger, type Logger } from "./logger";
 import { OAuthTokenSchema, type StoredCredential } from "./newsblurAuth";
 
 export { NewsblurAuth } from "./newsblurAuth";
@@ -83,9 +87,11 @@ const handleLogin = async ({ request, env }: { request: Request; env: Env }): Pr
 const handleCallback = async ({
   request,
   env,
+  logger,
 }: {
   request: Request;
   env: Env;
+  logger: Logger;
 }): Promise<Response> => {
   const params = new URL(request.url).searchParams;
   const state = params.get("state");
@@ -99,30 +105,38 @@ const handleCallback = async ({
   const failure = ({
     step,
     status,
+    code,
+    errorName,
     cause = "failed",
   }: {
-    step: string;
-    status?: number | string;
+    step: NonNullable<LogFields["step"]>;
+    status?: number;
+    code?: LogFields["code"];
+    errorName?: string;
     cause?: "denied" | "expired" | "failed";
   }) => {
-    console.error("oauth callback failed", { step, status });
+    logger.error({ event: "oauth_callback_failed", step, status, code, errorName });
     headers.set("Location", `/?signin=${cause}`);
     return new Response(null, { status: 302, headers });
   };
   if (!state || state !== cookie || !(await stateObject({ env, state }).consumeState()))
     return failure({
       step: "state",
-      status: !state ? "no-state" : state !== cookie ? "cookie" : "consume",
+      code: !state ? "no-state" : state !== cookie ? "cookie" : "consume",
       cause: "expired",
     });
   const code = params.get("code");
   if (!code || params.has("error"))
     return failure({
       step: "authorize",
-      status: params.get("error") ?? "no-code",
+      code: !params.has("error")
+        ? "no-code"
+        : params.get("error") === "access_denied"
+          ? "access_denied"
+          : "oauth_error",
       cause: params.get("error") === "access_denied" ? "denied" : "failed",
     });
-  let step = "token";
+  let step: NonNullable<LogFields["step"]> = "token";
   try {
     const response = await fetch(new URL("/oauth/token", env.NEWSBLUR_HOST), {
       method: "POST",
@@ -164,7 +178,7 @@ const handleCallback = async ({
     headers.append("Set-Cookie", lireSetCookie({ value: `${userKey}.${token}` }));
     return new Response(null, { status: 302, headers });
   } catch (error) {
-    return failure({ step, status: error instanceof Error ? error.name : "unknown" });
+    return failure({ step, errorName: error instanceof Error ? error.name : undefined });
   }
 };
 
@@ -222,7 +236,24 @@ const geoOf = (request: Request): { lat: number; lon: number; timezone: string }
   return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, timezone } : undefined;
 };
 
-const serve = async ({ request, env }: { request: Request; env: Env }): Promise<Response> => {
+const logIdFor = async ({
+  env,
+  userKey,
+}: {
+  env: Env;
+  userKey: string;
+}): Promise<string | undefined> =>
+  env.LOG_ID_SECRET ? logIdOf({ userId: userKey, secret: env.LOG_ID_SECRET }) : undefined;
+
+const serve = async ({
+  request,
+  env,
+  logger,
+}: {
+  request: Request;
+  env: Env;
+  logger: Logger;
+}): Promise<Response> => {
   const url = new URL(request.url);
   const match = matchRoute({ method: request.method, pathname: url.pathname });
   if (!match) return json({ body: { error: "not_found" }, status: 404 });
@@ -256,6 +287,8 @@ const serve = async ({ request, env }: { request: Request; env: Env }): Promise<
 
   const session = await auth.getSession();
   if (!session) return signedOut();
+  const logId = await logIdFor({ env, userKey: lire.userKey });
+  if (logId) logger.identify(logId);
 
   const cache: FeedsCache = {
     get: async () => auth.getFeedsCache(),
@@ -298,25 +331,62 @@ const serve = async ({ request, env }: { request: Request; env: Env }): Promise<
   return json({ body: result.body, status: result.status });
 };
 
-const route = async ({ request, env }: { request: Request; env: Env }): Promise<Response> => {
+const route = async ({
+  request,
+  env,
+  logger,
+}: {
+  request: Request;
+  env: Env;
+  logger: Logger;
+}): Promise<Response> => {
   const { pathname } = new URL(request.url);
   if (pathname === LOGIN_PATH && request.method === "GET") return handleLogin({ request, env });
   if (pathname === CALLBACK_PATH && request.method === "GET")
-    return handleCallback({ request, env });
+    return handleCallback({ request, env, logger });
   if (pathname === LOGOUT_PATH && request.method === "POST") return handleLogout({ request, env });
-  return serve({ request, env });
+  return serve({ request, env, logger });
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const answer = async ({
+  request,
+  env,
+  logger,
+}: {
+  request: Request;
+  env: Env;
+  logger: Logger;
+}): Promise<Response> => {
+  if (!new URL(request.url).pathname.startsWith("/api/"))
+    return json({ body: { error: "not_found" }, status: 404 });
+  try {
+    await verifyAccess({ request, env });
+  } catch (error) {
+    if (error instanceof AccessError) return json({ body: { error: "forbidden" }, status: 403 });
+    throw error;
+  }
+  return route({ request, env, logger });
 };
 
 export default {
-  async fetch(request, env): Promise<Response> {
-    if (!new URL(request.url).pathname.startsWith("/api/"))
-      return json({ body: { error: "not_found" }, status: 404 });
+  async fetch(request, env, ctx): Promise<Response> {
+    const sent = request.headers.get("X-Request-Id");
+    const requestId = sent && UUID.test(sent) ? sent : crypto.randomUUID();
+    const logger = createLogger({ requestId, env, ctx });
     try {
-      await verifyAccess({ request, env });
+      const response = await answer({ request, env, logger });
+      const echoed = new Response(response.body, response);
+      echoed.headers.set("X-Request-Id", requestId);
+      return echoed;
     } catch (error) {
-      if (error instanceof AccessError) return json({ body: { error: "forbidden" }, status: 403 });
+      const errorName = error instanceof Error ? error.name : undefined;
+      logger.error({ event: "unexpected_worker_error", errorName });
+      reportUnexpectedError({ env, ctx, errorName });
       throw error;
+    } finally {
+      logger.flush();
     }
-    return route({ request, env });
   },
 } satisfies ExportedHandler<Env>;
