@@ -31,9 +31,10 @@ silently with a 401. Cloudflare's own uncaught-exception record is outside this 
 A UUID identifies each request. A verified user may have a `logId`, the first 16 hex characters of
 HMAC-SHA256 of the NewsBlur id with a Worker secret. It is a stable pseudonym and personal data,
 not anonymous data. The secret permits a maintainer to find the user by testing candidate ids. A
-field allow-list keeps headers, cookies, tokens and URLs with queries out of the application
-logger. The routes that let the client post events and user reports, and the diagnosis guide, come
-in the next change.
+report has an eight-character id and may include a free-text note, which is kept in AppSignal.
+Other fields use an allow-list; headers, cookies, tokens and URLs with queries are not logged by the
+application logger. See [the API](../reference/api.md#telemetry-routes) and
+[diagnosis guide](../how-to/diagnose-a-user-bug.md).
 
 ## Consequences
 

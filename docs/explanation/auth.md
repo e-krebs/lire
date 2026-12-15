@@ -97,7 +97,7 @@ Max-Age=15552000` (180 days). `<userId>` is the NewsBlur user id, which names th
 must be a positive integer, so the cookies of the earlier password login, keyed by username, read as
 signed out. `Path=/api` keeps the cookie off the SPA's pages.
 
-Each contract route reads the cookie before any upstream work. A missing or malformed cookie, or a
+Each NewsBlur contract route reads the cookie before any upstream work. A missing or malformed cookie, or a
 token the object does not hold, answers `401 sign_in_required`. A cookie with no stored NewsBlur
 credential answers the same. `GET /api/auth/status` answers `200 { signedIn: false }` instead. A valid
 cookie with a stored credential answers `200 { signedIn: true, userId }`, where `userId` is the
