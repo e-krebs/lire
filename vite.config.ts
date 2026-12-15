@@ -23,6 +23,8 @@ export default defineConfig({
     host: true,
   },
   base: "/",
+  // Maps are built for the AppSignal upload, then deleted before deploy.
+  build: { sourcemap: process.env.VITE_API_MODE === "real" ? "hidden" : false },
   resolve: { tsconfigPaths: true },
   // tanstackRouter must precede viteReact so generated routes are transformed.
   plugins: [
