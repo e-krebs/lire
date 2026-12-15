@@ -2,12 +2,14 @@ import { z } from "zod";
 import { handle, rateLimitedBody, type FeedsCache, type OnboardingStore } from "shared/bff/handle";
 import { encodeParams, type NewsblurFetch } from "shared/bff/upstream";
 import { matchRoute } from "shared/feedsApi/routes";
+import { AuthStatusSchema } from "shared/feedsApi/types";
 import type { LogFields } from "shared/feedsApi/telemetry";
 import { AccessError, verifyAccess } from "./access";
 import type { Env } from "./env";
 import { reportUnexpectedError } from "./errorReport";
-import { logIdOf } from "./logId";
+import { handleLog, handleReport, type Caller } from "./logRoutes";
 import { createLogger, type Logger } from "./logger";
+import { logIdOf } from "./logId";
 import { OAuthTokenSchema, type StoredCredential } from "./newsblurAuth";
 
 export { NewsblurAuth } from "./newsblurAuth";
@@ -15,6 +17,11 @@ export { NewsblurAuth } from "./newsblurAuth";
 const LOGIN_PATH = "/api/auth/login";
 const LOGOUT_PATH = "/api/auth/logout";
 const CALLBACK_PATH = "/api/auth/callback";
+const STATUS_PATH = "/api/auth/status";
+const LOG_PATH = "/api/log";
+const REPORT_PATH = "/api/report";
+const SIGNED_IN_LOG_LIMIT = 60;
+const SIGNED_OUT_LOG_LIMIT = 120;
 const STATE_COOKIE = "lire_oauth_state";
 const STATE_ATTRIBUTES = "HttpOnly; Secure; SameSite=Lax; Path=/api/auth";
 const LIRE_COOKIE = {
@@ -276,7 +283,7 @@ const serve = async ({
   }
 
   const signedOut = (): Response =>
-    match.route.path === "/api/auth/status"
+    match.route.path === STATUS_PATH
       ? json({ body: { signedIn: false } })
       : json({ body: { error: "sign_in_required" }, status: 401 });
 
@@ -328,7 +335,52 @@ const serve = async ({
   if (result.status === 401) await auth.clearSession({ onlyRevision: used.revision });
   if (result.body === null)
     return new Response(null, { status: result.status, headers: { "Cache-Control": "no-store" } });
-  return json({ body: result.body, status: result.status });
+  const payload =
+    logId && match.route.path === STATUS_PATH
+      ? { ...AuthStatusSchema.parse(result.body), logId }
+      : result.body;
+  return json({ body: payload, status: result.status });
+};
+
+// The caller's log id comes from the verified session, never the cookie alone. Anonymous callers share one window.
+const telemetryCaller = async ({
+  request,
+  env,
+  logger,
+}: {
+  request: Request;
+  env: Env;
+  logger: Logger;
+}): Promise<Caller> => {
+  const lire = readLireSession(request);
+  if (lire) {
+    const auth = userObject({ env, userKey: lire.userKey });
+    if (await auth.hasToken(lire.token)) {
+      const logId = await logIdFor({ env, userKey: lire.userKey });
+      if (logId) logger.identify(logId);
+      return { spend: async (count) => auth.spendLogBudget({ count, limit: SIGNED_IN_LOG_LIMIT }) };
+    }
+  }
+  const anonymous = env.NEWSBLUR_AUTH.get(env.NEWSBLUR_AUTH.idFromName("rate:anon"));
+  return {
+    spend: async (count) => anonymous.spendLogBudget({ count, limit: SIGNED_OUT_LOG_LIMIT }),
+  };
+};
+
+const telemetry = async ({
+  request,
+  env,
+  logger,
+  handler,
+}: {
+  request: Request;
+  env: Env;
+  logger: Logger;
+  handler: typeof handleLog;
+}): Promise<Response> => {
+  if (!isSameOrigin(request) || !isJson(request))
+    return json({ body: { error: "forbidden" }, status: 403 });
+  return handler({ request, logger, caller: await telemetryCaller({ request, env, logger }) });
 };
 
 const route = async ({
@@ -345,6 +397,10 @@ const route = async ({
   if (pathname === CALLBACK_PATH && request.method === "GET")
     return handleCallback({ request, env, logger });
   if (pathname === LOGOUT_PATH && request.method === "POST") return handleLogout({ request, env });
+  if (pathname === LOG_PATH && request.method === "POST")
+    return telemetry({ request, env, logger, handler: handleLog });
+  if (pathname === REPORT_PATH && request.method === "POST")
+    return telemetry({ request, env, logger, handler: handleReport });
   return serve({ request, env, logger });
 };
 

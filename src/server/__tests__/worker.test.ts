@@ -2,7 +2,7 @@
 import { env, runInDurableObject, SELF } from "cloudflare:test";
 import { z } from "zod";
 import { exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWK } from "jose";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { logIdOf } from "../logId";
 import { AccessError, verifyAccess } from "../access";
 import type { Env } from "../env";
@@ -217,9 +217,266 @@ describe("worker", () => {
     });
   });
 
-  describe("when a signed-in request fails", () => {
-    it("logs an error from an ordinary signed-in request with the log id", async () => {
+  describe("when the client posts logs and reports", () => {
+    const json = { Origin: ORIGIN, "Content-Type": "application/json" };
+    const logEvents = (count: number, fields: Record<string, unknown> = { route: "/" }) =>
+      JSON.stringify({
+        events: Array.from({ length: count }, () => ({
+          level: "error",
+          event: "request_failed",
+          fields,
+        })),
+      });
+    const post = async (path: string, body: string | undefined, override?: Partial<Env>) =>
+      send(path, { method: "POST", headers: json, body }, lireCookie, override);
+    const postAnonymous = async (path: string, body: string, override?: Partial<Env>) =>
+      send(path, { method: "POST", headers: json, body }, undefined, override);
+    const lines = (logged: ReturnType<typeof vi.fn<(...args: unknown[]) => void>>) =>
+      logged.mock.calls.map((call) =>
+        z.record(z.string(), z.unknown()).parse(JSON.parse(String(call[0]))),
+      );
+    const stubLogs = () => {
+      const logged = vi.fn<(...args: unknown[]) => void>();
+      vi.stubGlobal("console", { ...console, log: logged, warn: logged, error: logged });
+      return logged;
+    };
+    const resetBudgets = async () => {
+      for (const object of [auth(), anonymousBudget()])
+        await runInDurableObject(object, (_instance, state) =>
+          state.storage.kv.delete("logBudget"),
+        );
+    };
+    const anonymousBudget = () => env.NEWSBLUR_AUTH.get(env.NEWSBLUR_AUTH.idFromName("rate:anon"));
+
+    beforeEach(async () => {
       await setup();
+      await resetBudgets();
+    });
+
+    it("logs a signed-in batch with the verified log id", async () => {
+      const logged = stubLogs();
+      const response = await post("/api/log", logEvents(1), { LOG_ID_SECRET: "s" });
+      expect(response.status).toBe(204);
+      expect(response.headers.get("X-Request-Id")).toMatch(/^[0-9a-f-]{36}$/);
+      expect(lines(logged)).toEqual([
+        expect.objectContaining({
+          event: "request_failed",
+          logId: await logIdOf({ userId: USER_ID, secret: "s" }),
+          route: "/",
+        }),
+      ]);
+    });
+
+    it("logs without a log id when no secret is set", async () => {
+      const logged = stubLogs();
+      await post("/api/log", logEvents(1));
+      expect(lines(logged)[0]).not.toHaveProperty("logId");
+    });
+
+    it("gives a forged cookie no log id and the shared anonymous window", async () => {
+      const logged = stubLogs();
+      const forged = "lire_session=42.never-issued";
+      const response = await send(
+        "/api/log",
+        { method: "POST", headers: json, body: logEvents(1) },
+        forged,
+        { LOG_ID_SECRET: "s" },
+      );
+      expect(response.status).toBe(204);
+      expect(lines(logged)[0]).not.toHaveProperty("logId");
+    });
+
+    it("sends a signed-out batch with no cookie", async () => {
+      const logged = stubLogs();
+      const response = await postAnonymous("/api/log", logEvents(2), { LOG_ID_SECRET: "s" });
+      expect(response.status).toBe(204);
+      expect(logged).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ["a malformed JSON body", "{"],
+      ["no body", undefined],
+      ["an unknown event", JSON.stringify({ events: [{ level: "info", event: "nope" }] })],
+      [
+        "an unknown field",
+        JSON.stringify({
+          events: [{ level: "info", event: "request_failed", fields: { cookie: "x" } }],
+        }),
+      ],
+      [
+        "a URL as a route",
+        JSON.stringify({
+          events: [
+            { level: "info", event: "request_failed", fields: { route: "/api/feeds?token=1" } },
+          ],
+        }),
+      ],
+      [
+        "a free-text note",
+        JSON.stringify({
+          events: [{ level: "info", event: "request_failed", fields: { note: "my feed" } }],
+        }),
+      ],
+      [
+        "a report id",
+        JSON.stringify({
+          events: [{ level: "info", event: "request_failed", fields: { reportId: "0a1b2c3d" } }],
+        }),
+      ],
+      [
+        "a concrete stream path",
+        JSON.stringify({
+          events: [{ level: "info", event: "request_failed", fields: { route: "/stream/123" } }],
+        }),
+      ],
+      [
+        "a token in a route",
+        JSON.stringify({
+          events: [
+            { level: "info", event: "request_failed", fields: { route: "/stream/secretToken" } },
+          ],
+        }),
+      ],
+      ["no events", JSON.stringify({ events: [] })],
+      ["eleven events", logEvents(11)],
+      [
+        "a bad request id",
+        JSON.stringify({ events: [{ level: "info", event: "request_failed", requestId: "x" }] }),
+      ],
+    ])("answers 400 for %s", async (_label, body: string | undefined) => {
+      const logged = stubLogs();
+      const response = await post("/api/log", body);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: "bad_request" });
+      expect(logged).not.toHaveBeenCalled();
+    });
+
+    it.each(["/api/log", "/api/report"])("answers 413 to an oversize %s body", async (path) => {
+      const logged = stubLogs();
+      const response = await post(path, JSON.stringify({ route: "/", note: "x".repeat(9000) }));
+      expect(response.status).toBe(413);
+      await response.text();
+      expect(logged).not.toHaveBeenCalled();
+    });
+
+    it.each(["/api/log", "/api/report"])("rejects a cross-origin or non-JSON %s", async (path) => {
+      const logged = stubLogs();
+      const cross = await send(
+        path,
+        {
+          method: "POST",
+          headers: { Origin: "https://evil.example", "Content-Type": "application/json" },
+          body: logEvents(1),
+        },
+        lireCookie,
+      );
+      expect(cross.status).toBe(403);
+      const plain = await send(
+        path,
+        {
+          method: "POST",
+          headers: { Origin: ORIGIN, "Content-Type": "text/plain" },
+          body: logEvents(1),
+        },
+        lireCookie,
+      );
+      expect(plain.status).toBe(403);
+      await Promise.all([cross.text(), plain.text()]);
+      expect(logged).not.toHaveBeenCalled();
+    });
+
+    it("rate limits a signed-in user at 60 events a minute", async () => {
+      const logged = stubLogs();
+      for (let i = 0; i < 6; i++) expect((await post("/api/log", logEvents(10))).status).toBe(204);
+      const limited = await post("/api/log", logEvents(10));
+      expect(limited.status).toBe(429);
+      await limited.text();
+      expect(logged).toHaveBeenCalledTimes(60);
+    });
+
+    it("rate limits signed-out callers together at 120 events a minute", async () => {
+      const logged = stubLogs();
+      for (let i = 0; i < 12; i++)
+        expect((await postAnonymous("/api/log", logEvents(10))).status).toBe(204);
+      expect((await postAnonymous("/api/log", logEvents(1))).status).toBe(429);
+      expect(logged).toHaveBeenCalledTimes(120);
+    });
+
+    it("answers a report with an id and logs it with the request id", async () => {
+      const logged = stubLogs();
+      const response = await post(
+        "/api/report",
+        JSON.stringify({
+          requestId: UUID,
+          code: "render_failed",
+          route: "/stream/$streamKey",
+          appVersion: "abc1234",
+          note: "blank page",
+        }),
+      );
+      expect(response.status).toBe(200);
+      const { reportId } = z.object({ reportId: z.string() }).parse(await response.json());
+      expect(reportId).toMatch(/^[0-9a-f]{8}$/);
+      expect(lines(logged)).toEqual([
+        expect.objectContaining({
+          event: "user_report",
+          reportId,
+          clientRequestId: UUID,
+          code: "render_failed",
+          route: "/stream/$streamKey",
+          appVersion: "abc1234",
+          note: "blank page",
+        }),
+      ]);
+    });
+
+    it("accepts a report with only a route and a version", async () => {
+      stubLogs();
+      const response = await post("/api/report", JSON.stringify({ route: "/", appVersion: "dev" }));
+      expect(response.status).toBe(200);
+    });
+
+    it.each([
+      ["a URL route", { route: "/feeds?token=1", appVersion: "dev" }],
+      ["a bad version", { route: "/", appVersion: "v1.0" }],
+      ["a long note", { route: "/", appVersion: "dev", note: "x".repeat(501) }],
+      ["an unknown code", { route: "/", appVersion: "dev", code: "token" }],
+      ["an extra key", { route: "/", appVersion: "dev", cookie: "x" }],
+    ])("answers 400 for a report with %s", async (_label, body) => {
+      const logged = stubLogs();
+      const response = await post("/api/report", JSON.stringify(body));
+      expect(response.status).toBe(400);
+      await response.text();
+      expect(logged).not.toHaveBeenCalled();
+    });
+
+    it("answers 429 and logs nothing for a report over the anonymous window", async () => {
+      const logged = stubLogs();
+      for (let i = 0; i < 12; i++) await (await postAnonymous("/api/log", logEvents(10))).text();
+      const response = await postAnonymous(
+        "/api/report",
+        JSON.stringify({ route: "/", appVersion: "dev" }),
+      );
+      expect(response.status).toBe(429);
+      await response.text();
+      expect(logged).toHaveBeenCalledTimes(120);
+    });
+
+    it("sends the signed-in log id on the status answer only", async () => {
+      await signIn();
+      const withSecret = await (
+        await send("/api/auth/status", {}, lireCookie, { LOG_ID_SECRET: "s" })
+      ).json();
+      expect(withSecret).toEqual({
+        signedIn: true,
+        userId: USER_ID,
+        logId: await logIdOf({ userId: USER_ID, secret: "s" }),
+      });
+      expect(await status()).toEqual({ signedIn: true, userId: USER_ID });
+      expect(await (await anonymous("/api/auth/status")).json()).toEqual({ signedIn: false });
+    });
+
+    it("logs an error from an ordinary signed-in request with the log id", async () => {
       await signIn();
       // A BigInt in storage survives the write and breaks the JSON answer, which the worker rethrows.
       await runInDurableObject(auth(), (_instance, state) => {

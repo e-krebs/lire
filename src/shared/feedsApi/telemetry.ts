@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-// The log field contract: the Worker's logger keeps only fields that match.
+// The log and report contract, shared by the Worker's logger and the client that posts to it.
 
+const LOG_LEVELS = ["info", "warn", "error"] as const;
 export const CLIENT_EVENTS = ["request_failed", "render_failed"] as const;
 const LOG_STEPS = [
   "state",
@@ -22,7 +23,7 @@ const OAUTH_CODES = [
 ] as const;
 
 // Mirrors the client route tree in src/client/routes/.
-const CLIENT_ROUTES = [
+export const CLIENT_ROUTES = [
   "/",
   "/subscriptions",
   "/subscriptions_/add",
@@ -52,3 +53,39 @@ export const LogFieldSchemas = {
 
 const LogFieldsSchema = z.strictObject(LogFieldSchemas).partial();
 export type LogFields = z.infer<typeof LogFieldsSchema>;
+
+const ClientFieldsSchema = LogFieldsSchema.pick({
+  step: true,
+  code: true,
+  status: true,
+  durationMs: true,
+  route: true,
+  errorName: true,
+  appVersion: true,
+});
+
+const ClientLogEventSchema = z.strictObject({
+  level: z.enum(LOG_LEVELS),
+  event: z.enum(CLIENT_EVENTS),
+  requestId: z.uuid().optional(),
+  fields: ClientFieldsSchema.optional(),
+});
+
+export const LogRequestSchema = z.strictObject({
+  events: z.array(ClientLogEventSchema).min(1).max(10),
+});
+export type LogRequest = z.infer<typeof LogRequestSchema>;
+
+export const ReportRequestSchema = z.strictObject({
+  requestId: z.uuid().optional(),
+  code: z.enum(CLIENT_EVENTS).optional(),
+  route: LogFieldSchemas.route,
+  appVersion: LogFieldSchemas.appVersion,
+  note: LogFieldSchemas.note.optional(),
+});
+export type ReportRequest = z.infer<typeof ReportRequestSchema>;
+
+export const ReportAnswerSchema = z.strictObject({ reportId: LogFieldSchemas.reportId });
+export type ReportAnswer = z.infer<typeof ReportAnswerSchema>;
+
+export const LOG_BODY_LIMIT_BYTES = 8 * 1024;

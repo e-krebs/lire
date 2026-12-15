@@ -243,4 +243,19 @@ describe("NewsblurAuth tokens", () => {
       expect(await auth().getSession()).toEqual(newer);
     });
   });
+
+  describe("when a log budget is spent", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("spends within a minute window and reopens it after a minute", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const budget = env.NEWSBLUR_AUTH.get(env.NEWSBLUR_AUTH.idFromName("rate:window-test"));
+      expect(await budget.spendLogBudget({ count: 2, limit: 3 })).toBe(true);
+      expect(await budget.spendLogBudget({ count: 2, limit: 3 })).toBe(false);
+      vi.setSystemTime(Date.now() + 60_000);
+      expect(await budget.spendLogBudget({ count: 3, limit: 3 })).toBe(true);
+    });
+  });
 });
