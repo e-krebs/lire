@@ -367,6 +367,9 @@ jobs:
       ACCESS_ALLOWED_EMAIL: ${{ secrets.ACCESS_ALLOWED_EMAIL }}
       NEWSBLUR_OAUTH_CLIENT_ID: ${{ secrets.NEWSBLUR_OAUTH_CLIENT_ID }}
       NEWSBLUR_OAUTH_CLIENT_SECRET: ${{ secrets.NEWSBLUR_OAUTH_CLIENT_SECRET }}
+      APPSIGNAL_LOG_SOURCE_KEY: ${{ secrets.APPSIGNAL_LOG_SOURCE_KEY }}
+      APPSIGNAL_FRONTEND_API_KEY: ${{ secrets.APPSIGNAL_FRONTEND_API_KEY }}
+      LOG_ID_SECRET: ${{ secrets.LOG_ID_SECRET }}
     steps:
       - name: Require the Access email pin
         run: |
@@ -384,8 +387,11 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Write Worker secrets file
         run: |
-          # JSON preserves secret values containing "#".
-          jq -n 'env | {ACCESS_ALLOWED_EMAIL, NEWSBLUR_OAUTH_CLIENT_ID, NEWSBLUR_OAUTH_CLIENT_SECRET}' \
+          # JSON preserves secret values containing "#". Empty values are left out of the file.
+          if [ -z "$APPSIGNAL_LOG_SOURCE_KEY" ]; then
+            echo "::warning::APPSIGNAL_LOG_SOURCE_KEY secret not set; AppSignal logging is disabled."
+          fi
+          jq -n 'env | {ACCESS_ALLOWED_EMAIL, NEWSBLUR_OAUTH_CLIENT_ID, NEWSBLUR_OAUTH_CLIENT_SECRET, APPSIGNAL_LOG_SOURCE_KEY, APPSIGNAL_FRONTEND_API_KEY, LOG_ID_SECRET} | with_entries(select(.value != null and .value != ""))' \
             > "$RUNNER_TEMP/worker-secrets.json"
       - name: Deploy Worker
         run: yarn worker:deploy --secrets-file "$RUNNER_TEMP/worker-secrets.json"

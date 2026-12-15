@@ -7,6 +7,9 @@ const DIST = "dist";
 // "__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED", which a generic word match would flag.
 const FORBIDDEN = [
   /\bNEWSBLUR_PASSWORD\b/,
+  /\bAPPSIGNAL_LOG_SOURCE_KEY\b/,
+  /\bAPPSIGNAL_FRONTEND_API_KEY\b/,
+  /\bLOG_ID_SECRET\b/,
   /\bNEWSBLUR_OAUTH_CLIENT_SECRET\b/,
   // A newsletter address carries NewsBlur's secret token; only the demo address may ship.
   /(?<!\bada-reader-demo0000)@newsletters\.newsblur\.com\b/,
