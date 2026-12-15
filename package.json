@@ -60,6 +60,7 @@
   },
   "homepage": "https://github.com/e-krebs/lire#readme",
   "dependencies": {
+    "@appsignal/browser": "1.0.0-beta.12",
     "@appsignal/javascript": "1.6.1",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",

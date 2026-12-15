@@ -17,11 +17,13 @@ Frankfurt region. Bugsink and GlitchTip were also considered and not chosen.
 
 ## Decision
 
-Use AppSignal for Worker logs and unexpected errors. The Worker writes structured lines to its
+Use AppSignal for Worker logs and unexpected errors, and for browser errors and client logs. Worker
+and browser events go to one AppSignal app and are told apart by tags, so one set of keys serves
+both. The Worker writes structured lines to its
 console and batches them per request into an NDJSON POST to `/logs/json` using `fetch` and
 `waitUntil`; a missing log source key skips sending. Delivery failures are silent, and
 ingestion of this body shape still needs a live check. An unexpected exception is logged with
-a sanitized event and error name, then reported through `@appsignal/javascript` `sendError` with the app's Front-end API key
+a sanitized event and error name, then reported through `@appsignal/javascript` `sendError` with the app's frontend monitoring key
 (`APPSIGNAL_FRONTEND_API_KEY`, from Push & deploy settings), then rethrown. The SDK needs no
 `nodejs_compat` and runs on its `fetch` transport in a Worker. The client is created inside `fetch`,
 where `env` lives. It sends only `new Error("unexpected_worker_error")` named after the original
@@ -36,11 +38,26 @@ Other fields use an allow-list; headers, cookies, tokens and URLs with queries a
 application logger. See [the API](../reference/api.md#telemetry-routes) and
 [diagnosis guide](../how-to/diagnose-a-user-bug.md).
 
+The browser uses `@appsignal/browser` 1.0.0-beta.12, bundled into the main chunk. It starts only in
+real mode, when `VITE_APPSIGNAL_FRONTEND_KEY` is set, and never in the dev server or the demo build.
+That key takes the value of `APPSIGNAL_FRONTEND_API_KEY`, the public Front-end key of the same app.
+It records no breadcrumbs, because the first one keeps the landing URL. Its `beforeError` rebuilds
+each event from an allow-list: the message loses URLs, e-mail addresses and long tokens and stops at
+100 characters. The stack header is rebuilt from that scrubbed message. Frames from this app's own
+origin keep it with the path, so the uploaded source maps match, and drop query and hash; frames from
+other origins shrink to origin and file name. The SDK posts to `https://appsignal-endpoint.net`, and
+`privacy.redactPaths` turns the `/stream/...` routes into templates, so no id path leaves the
+browser. The query allow-list is empty. Tags carry the log id, the request id and the route pattern, never a concrete
+path. Client logs reach the Worker through `POST /api/log` and are deduplicated and rate-limited in
+the browser. Source maps are built hidden in real mode, uploaded in `deploy:spa` with the Push key and
+the commit id, then deleted from `dist/` before the deploy. A failed upload warns and does not stop
+the deploy.
+
 ## Consequences
 
 AppSignal's free plan retains data for five days and locks at its limit. Sources differ on whether
-that limit is 30,000 or 50,000 requests. The browser SDK is beta; browser instrumentation is a
-separate follow-up and is not present here. Public Lire needs a privacy notice as a B14 follow-up.
+that limit is 30,000 or 50,000 requests. The browser SDK is beta, so its ingestion is unverified
+until a browser error reaches the AppSignal app. Public Lire needs a privacy notice as a B14 follow-up.
 
 Ask AppSignal support to confirm:
 
