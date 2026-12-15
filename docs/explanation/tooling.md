@@ -59,6 +59,11 @@ The config adds Vitest rules beside them: `vi.mock` and its relatives, and `vi.s
 banned in tests, because tests go through MSW and real modules instead. Each lint message names
 the doc that explains its rule, so the error itself points at the reasoning.
 
+`eslint/no-console` is an error across the project. It is off in
+[src/server/logger.ts](../../src/server/logger.ts), in `scripts/**` and in
+[fixture.ts](../../src/client/api/adapters/fixture.ts), the three places that print by design.
+Client code logs through `clientLog` instead, so the line reaches the Worker's log.
+
 ## knip
 
 [knip](../../knip.json) finds unused files, exports and dependencies. It runs twice in CI:

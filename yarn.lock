@@ -12,6 +12,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@appsignal/browser@npm:1.0.0-beta.12":
+  version: 1.0.0-beta.12
+  resolution: "@appsignal/browser@npm:1.0.0-beta.12"
+  peerDependencies:
+    react: ">=16.8.0"
+  peerDependenciesMeta:
+    react:
+      optional: true
+  checksum: 10c0/2e1076444b0ef8c30ec13074cac5e61606045cdb1538f15fe71bc64d0b33a5cfed505799f86e8fc3203db175fcc4da690505482bfce142d4685b751c6371fb00
+  languageName: node
+  linkType: hard
+
 "@appsignal/javascript@npm:1.6.1":
   version: 1.6.1
   resolution: "@appsignal/javascript@npm:1.6.1"
@@ -4763,6 +4775,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "lire@workspace:."
   dependencies:
+    "@appsignal/browser": "npm:1.0.0-beta.12"
     "@appsignal/javascript": "npm:1.6.1"
     "@cloudflare/workers-types": "npm:^5.20261203.1"
     "@dnd-kit/core": "npm:^6.3.1"

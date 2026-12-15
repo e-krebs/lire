@@ -81,6 +81,11 @@ export const en = {
   demoReorderCaption: "Drag categories to reorder them",
   routeErrorTitle: "Something went wrong.",
   routeErrorReload: "Reload the page",
+  routeErrorReport: "Send a report",
+  routeErrorNoteLabel: "Note (optional)",
+  routeErrorPrivacy: "Leave out private details such as passwords, addresses and account data.",
+  routeErrorReportSent: ({ id }: { id: string }) => `Report sent. Reference: ${id}`,
+  routeErrorReportFailed: "The report could not be sent. Try again.",
   notFoundTitle: "This page doesn't exist.",
   notFoundBackHome: "Back to home",
 } as const;
@@ -168,6 +173,12 @@ export const fr = {
   demoReorderCaption: "Glissez les catégories pour les réordonner",
   routeErrorTitle: "Une erreur est survenue.",
   routeErrorReload: "Recharger la page",
+  routeErrorReport: "Envoyer un rapport",
+  routeErrorNoteLabel: "Note (facultative)",
+  routeErrorPrivacy:
+    "N'indiquez pas de détails privés, comme des mots de passe, des adresses ou des données de compte.",
+  routeErrorReportSent: ({ id }) => `Rapport envoyé. Référence : ${id}`,
+  routeErrorReportFailed: "Le rapport n'a pas pu être envoyé. Réessayez.",
   notFoundTitle: "Cette page n'existe pas.",
   notFoundBackHome: "Retour à l'accueil",
 } satisfies Messages<typeof en>;

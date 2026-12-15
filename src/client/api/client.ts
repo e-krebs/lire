@@ -1,5 +1,10 @@
 import type { StreamKey } from "shared/feedsApi/streamKey";
 import {
+  ReportAnswerSchema,
+  type ReportAnswer,
+  type ReportRequest,
+} from "shared/feedsApi/telemetry";
+import {
   AuthStatusSchema,
   CategoriesSchema,
   CountsSchema,
@@ -393,6 +398,17 @@ export const getSunPhase = async ({ tz }: { tz: string }): Promise<SunPhase | nu
     throw error;
   }
 };
+
+// Mock mode answers a fixed id, since the fixture BFF has no report route.
+const MOCK_REPORT_ID = "00000000";
+
+export const sendReport = async (report: ReportRequest): Promise<ReportAnswer> => {
+  if (isMockMode()) return { reportId: MOCK_REPORT_ID };
+  return ReportAnswerSchema.parse(
+    await request({ method: "POST", path: "/api/report", body: report }),
+  );
+};
+
 export const getAuthStatus = async (): Promise<AuthStatus> => {
   if (isMockMode()) return { signedIn: true, userId: MOCK_USER_ID };
   let response: TransportResponse;

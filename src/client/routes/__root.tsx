@@ -9,6 +9,7 @@ import { markQueue } from "client/api/markQueue";
 import { useAuthStatus } from "client/api/queries";
 import { useSignedOut } from "client/hooks/useSignedOut";
 import { useSigninFailure } from "client/hooks/useSigninFailure";
+import { setLogId } from "client/utils/errorReporting";
 import { useT } from "client/i18n/useT";
 
 const RootComponent = () => {
@@ -26,12 +27,17 @@ const RootComponent = () => {
     authStatus.fetchStatus !== "paused";
   const unknownUser = authStatus.isError || (authStatus.data !== undefined && userId === undefined);
   const { dataUpdatedAt } = authStatus;
+  const logId = authStatus.data?.logId;
 
   // A refetch re-runs this, since a `clear` forgets the user the same id would set again.
   useEffect(() => {
     if (userId !== undefined) void markQueue.setUser({ userId });
     else if (unknownUser) markQueue.noUser();
   }, [userId, unknownUser, dataUpdatedAt]);
+
+  useEffect(() => {
+    setLogId(logId);
+  }, [logId]);
 
   return (
     <AppShell bare={splash || signedOut}>

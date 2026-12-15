@@ -88,7 +88,9 @@ request types are in [types.ts](../../src/shared/feedsApi/types.ts).
 `POST /api/report` accepts `{ requestId?, code?, route, appVersion, note? }` and answers 200
 with `{ reportId }`. The optional request id in either body appears as `clientRequestId` in the
 log. The schemas and allowed values are in [telemetry.ts](../../src/shared/feedsApi/telemetry.ts).
-Route values are patterns, not URLs. The report note is free text, limited to 500 characters.
+Route values are patterns, not URLs. The report note is free text, limited to 500 characters. The
+error screen sends the `requestId` of the failed API call, when it has one, and the `code`
+`render_failed`.
 
 Both routes require Access, same-origin and JSON checks, but accept signed-out callers. Bodies are
 limited to 8 KiB, and log batches to 1–10 events. Invalid bodies answer 400 and oversized bodies

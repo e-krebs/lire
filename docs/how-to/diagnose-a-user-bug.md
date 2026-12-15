@@ -1,11 +1,16 @@
 # Diagnose a user bug
 
-This guide covers server logs. Browser instrumentation is a separate follow-up.
+This guide covers the reader's report, the server logs and the browser errors.
 
-1. Get the report id from the user and search for it in AppSignal. Find the `user_report` line.
+1. Get the report id from the user. The error screen shows it, eight characters, after they press
+   its report button. Search AppSignal for it and find the `user_report` line.
 2. Use its `requestId`, `clientRequestId` and, when present, `logId` to search for related lines.
    The report note is free text, so handle it as personal data. OAuth callback lines have no log id.
-3. If you need to identify the NewsBlur account, obtain the deployment's `LOG_ID_SECRET` securely
+   The error screen also sends the failed request's id, so the Worker lines for that request match.
+3. Browser errors are in the same AppSignal app as the Worker lines, told apart by their tags and
+   tagged with the same `requestId`, `logId` and route pattern. They exist only when the build had `VITE_APPSIGNAL_FRONTEND_KEY`. Client log
+   events `request_failed` and `render_failed` are in the Worker logs with their `requestId`.
+4. If you need to identify the NewsBlur account, obtain the deployment's `LOG_ID_SECRET` securely
    and search the expected numeric id range. Do not put the secret in an argument or commit it.
 
    ```sh

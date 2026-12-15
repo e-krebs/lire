@@ -47,6 +47,15 @@ The router sets `RouteError` and `RouteNotFound` from [notices/](../../src/clien
 as its default error and not-found components. The reader route, `/stream/$streamKey/entry/$entryId`,
 has its own error component, so a failed article replaces only the reader and the list stays visible.
 
+Each HTTP call sends a new `X-Request-Id` UUID, and the Worker echoes it. An `ApiError` keeps it as
+`requestId`, so the error screen, the browser error and the Worker lines of that request share one
+id. A failed query or mutation logs a `request_failed` event through
+[clientLog.ts](../../src/client/utils/clientLog.ts), which posts to `/api/log`. `RouteError`
+reports its error to the AppSignal browser SDK in [errorReporting.ts](../../src/client/utils/errorReporting.ts)
+and logs `render_failed`. Its report button posts to `/api/report` and shows the id that comes back.
+The SDK sits in the main bundle and starts only in real mode; [ADR 0014](../adr/0014-appsignal-instrumentation.md)
+has the scrubbing rules.
+
 The reader sanitizes every article body with DOMPurify. A blog post renders inline under
 `.prose-reader`. A newsletter, recognized by the `webfeeds--newsletter` wrapper in its HTML, renders
 in a sandboxed `srcdoc` iframe on a full-width band, so the sender's own layout and colors

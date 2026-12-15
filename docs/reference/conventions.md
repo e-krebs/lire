@@ -52,6 +52,15 @@ text after it. The Credits page does this with `lireDescription`, `mitLicence` a
 A lint rule rejects raw text in JSX ([tooling.md](../explanation/tooling.md#custom-lint-plugins)).
 Formatters take the active locale, cached per locale.
 
+## Logging
+
+Client code does not call `console`: `eslint/no-console` is an error outside the three places
+[tooling.md](../explanation/tooling.md#custom-lint-plugins) names. It logs through `clientLog`
+([clientLog.ts](../../src/client/utils/clientLog.ts)), which takes `{ level, event, requestId?, fields? }`
+and sends nothing outside real mode. Errors a reader should see go to the browser SDK through
+`reportError` ([errorReporting.ts](../../src/client/utils/errorReporting.ts)), which the route error
+screen calls.
+
 ## Shared classes and motion
 
 - The back link class is `backButtonClassName` in `components/primitives/controls/`. The top bar's

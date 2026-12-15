@@ -9,12 +9,18 @@ import { listenForInstallPrompt } from "./utils/installPrompt";
 import { registerPwa } from "./utils/pwaUpdate";
 import { registerSW } from "./utils/registerSW";
 import { installViewportNudge } from "./utils/viewportNudge";
+import { initErrorReporting } from "./utils/errorReporting";
 import "./styles.css";
 
 registerPwa({ register: registerSW });
 installExternalLinks();
 listenForInstallPrompt();
 installViewportNudge();
+const appsignalKey: unknown = import.meta.env.VITE_APPSIGNAL_FRONTEND_KEY;
+initErrorReporting({
+  key: typeof appsignalKey === "string" ? appsignalKey : undefined,
+  appVersion: import.meta.env.VITE_APP_VERSION ?? "dev",
+});
 
 // Every color token flips in the same frame as the OS scheme, so any running transition would
 // cross-fade the whole app; styles.css kills them while the attribute is set.
