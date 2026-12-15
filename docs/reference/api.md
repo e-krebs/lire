@@ -114,7 +114,9 @@ Names and roles only.
 | `ACCESS_AUD` | Worker var | Expected JWT audience |
 | `ACCESS_ALLOWED_EMAIL` | Worker secret | Owner email pin, set by CI from a GitHub secret |
 | `APPSIGNAL_LOG_SOURCE_KEY` | Worker secret | Optional AppSignal log ingestion key |
-| `APPSIGNAL_FRONTEND_API_KEY` | Worker secret | Optional AppSignal Front-end key for unexpected-error reports |
+| `APPSIGNAL_FRONTEND_API_KEY` | Worker secret, SPA build | Optional frontend monitoring key of the one AppSignal app. Reports unexpected Worker errors |
+| `VITE_APPSIGNAL_FRONTEND_KEY` | build | Optional browser key, public and bundled. Takes the value of `APPSIGNAL_FRONTEND_API_KEY`. Browser errors need it in real mode |
+| `APPSIGNAL_PUSH_KEY` | CI | Push key (Push API key) of the shared AppSignal app, read by `deploy:spa` to upload source maps |
 | `LOG_ID_SECRET` | Worker secret | Optional HMAC key for stable log ids |
 | `NEWSBLUR_AUTH` | Worker binding | Durable Object namespace holding each user's NewsBlur grant, the hashes of the browser tokens, the feed-list cache and the onboarding state |
 | `E2E_COVERAGE` | test | `1` turns on Playwright coverage |

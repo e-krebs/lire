@@ -45,7 +45,7 @@
     "test:e2e:coverage": "E2E_COVERAGE=1 playwright test --project=desktop",
     "worker:dev": "wrangler dev",
     "worker:deploy": "wrangler deploy",
-    "deploy:spa": "VITE_API_MODE=real vite build && VITE_API_MODE=real yarn check:secrets && wrangler pages deploy dist --project-name lire --branch main",
+    "deploy:spa": "VITE_API_MODE=real vite build && VITE_API_MODE=real yarn check:secrets && node scripts/upload-sourcemaps.ts --dist dist --revision \"$(git rev-parse --short HEAD)\" && wrangler pages deploy dist --project-name lire --branch main",
     "deploy:storybook": "yarn build:storybook && yarn check:demo storybook-static && wrangler pages deploy storybook-static --project-name lire-storybook --branch main",
     "deploy:demo": "yarn build:demo && yarn check:demo && yarn check:secrets && wrangler pages deploy dist --project-name lire-demo --branch main"
   },

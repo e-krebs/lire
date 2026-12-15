@@ -10,6 +10,7 @@ const FORBIDDEN = [
   /\bAPPSIGNAL_LOG_SOURCE_KEY\b/,
   /\bAPPSIGNAL_FRONTEND_API_KEY\b/,
   /\bLOG_ID_SECRET\b/,
+  /\bAPPSIGNAL_PUSH_KEY\b/,
   /\bNEWSBLUR_OAUTH_CLIENT_SECRET\b/,
   // A newsletter address carries NewsBlur's secret token; only the demo address may ship.
   /(?<!\bada-reader-demo0000)@newsletters\.newsblur\.com\b/,

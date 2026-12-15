@@ -60,7 +60,7 @@ files changed. `e2e` also skips then, and runs on `app`, `worker` and `tooling` 
 
 `yarn check:access`, `yarn provision:pages` and `yarn check:live` also run locally with the same
 env vars set. `yarn deploy:spa` builds with `VITE_API_MODE=real` and runs `yarn check:secrets` before it
-uploads.
+uploads the source maps to AppSignal, deletes them from `dist/`, and uploads the site.
 
 After a deploy, an open app shows a toast that a new version is ready. Reload applies it, after
 the app sends any read marks still waiting (for up to 2 seconds); Later keeps the current version until the next visit or
@@ -80,8 +80,9 @@ the front. The Version on the Credits page tells which build runs.
 | `NEWSBLUR_OAUTH_CLIENT_ID` | GitHub repo secret, Worker secret | NewsBlur OAuth client id the Worker signs users in with |
 | `NEWSBLUR_OAUTH_CLIENT_SECRET` | GitHub repo secret, Worker secret | Secret of that OAuth client |
 | `APPSIGNAL_LOG_SOURCE_KEY` | GitHub repo secret, Worker secret | AppSignal ingestion key |
-| `APPSIGNAL_FRONTEND_API_KEY` | GitHub repo secret, Worker secret | AppSignal Front-end API key, reports unexpected Worker errors |
+| `APPSIGNAL_FRONTEND_API_KEY` | GitHub repo secret, Worker secret, SPA build | frontend monitoring key of the one AppSignal app. Reports unexpected Worker errors, and the SPA build bundles it as `VITE_APPSIGNAL_FRONTEND_KEY` (public by design) |
 | `LOG_ID_SECRET` | GitHub repo secret, Worker secret | HMAC key for log ids |
+| `APPSIGNAL_PUSH_KEY` | GitHub repo secret, `deploy:spa` | Push key (Push API key) of the shared AppSignal app, uploads source maps |
 | `LIRE_KEYSTORE_BASE64` | GitHub repo secret | Android signing keystore, base64 |
 | `LIRE_KEYSTORE_PASSWORD` | GitHub repo secret | Password of that keystore and its `lire` key |
 | `LIRE_PLAY_SERVICE_ACCOUNT_JSON` | GitHub repo secret | Google service account key that uploads the AAB to Play |
@@ -98,20 +99,29 @@ fails when `NEWSBLUR_OAUTH_CLIENT_ID` or `NEWSBLUR_OAUTH_CLIENT_SECRET` is empty
 without the pin; a Worker deployed without it trusts the Access policy alone. Never commit a
 secret value.
 
-CI also passes the three AppSignal and log id secrets. The secrets file omits empty values, so a
+CI also passes the AppSignal and log id secrets. The secrets file omits empty values, so a
 missing one does not fail deployment. Without the log source key the Worker does not send logs to
-AppSignal; without the Front-end key it reports no errors; without the log id secret it omits log ids.
+AppSignal; without the frontend monitoring key it reports no errors; without the log id secret it omits log ids.
+The SPA build takes the same frontend monitoring key as `VITE_APPSIGNAL_FRONTEND_KEY`, and `deploy:spa`
+takes `APPSIGNAL_PUSH_KEY`. Without the first the SPA sends no browser errors; without the
+second the source maps are not uploaded. CI warns in both cases.
 
 ## AppSignal
 
 1. Create an AppSignal account and Worker app with EU hosting. Sign the DPA in organization
    settings and set an alert email.
 2. In AppSignal, under Logging, add a log source (HTTP JSON) and store its key as the GitHub
-   repository secret `APPSIGNAL_LOG_SOURCE_KEY`. Store the app's Front-end API key (Push & deploy
+   repository secret `APPSIGNAL_LOG_SOURCE_KEY`. Store the app's frontend monitoring key (Push & deploy
    settings) as `APPSIGNAL_FRONTEND_API_KEY`.
-3. Generate a secret with `openssl rand -hex 32` and store it as the GitHub repository secret
+3. Do not add a second AppSignal app for the browser. Worker and browser events share the app from
+   step 2 and are told apart by tags. Store the Push key (Push API key) of the shared AppSignal app (Push & deploy settings) as the GitHub
+   repository secret `APPSIGNAL_PUSH_KEY`. That is the only new secret. The SPA build reuses
+   `APPSIGNAL_FRONTEND_API_KEY` as its browser key. The Front-end key is public by design, since the
+   SPA bundle carries it.
+4. Generate a secret with `openssl rand -hex 32` and store it as the GitHub repository secret
    `LOG_ID_SECRET`. Keep it available securely for [diagnosis](diagnose-a-user-bug.md).
-4. Redeploy the Worker and verify that AppSignal receives a log. The NDJSON ingestion body has not
+5. Redeploy the Worker and the SPA, then verify that AppSignal receives a log and, once a browser
+   error occurs, a browser error in the same app. The NDJSON ingestion body has not
    yet been verified against AppSignal. Ask support the questions in
    [ADR 0014](../adr/0014-appsignal-instrumentation.md).
 

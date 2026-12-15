@@ -203,6 +203,8 @@ jobs:
       - name: Secret gate
         run: yarn check:secrets
       - name: Real build
+        env:
+          VITE_APPSIGNAL_FRONTEND_KEY: ${{ secrets.APPSIGNAL_FRONTEND_API_KEY }}
         run: VITE_API_MODE=real yarn build
       - name: Real secret and fixture gate
         run: VITE_API_MODE=real yarn check:secrets
@@ -309,10 +311,20 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_APPSIGNAL_FRONTEND_KEY: ${{ secrets.APPSIGNAL_FRONTEND_API_KEY }}
+      APPSIGNAL_PUSH_KEY: ${{ secrets.APPSIGNAL_PUSH_KEY }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      # Builds in real mode and runs the secret gate before it deploys.
+      - name: Warn when AppSignal frontend secrets are missing
+        run: |
+          if [ -z "$VITE_APPSIGNAL_FRONTEND_KEY" ]; then
+            echo "::warning::APPSIGNAL_FRONTEND_API_KEY secret not set; browser error reporting is disabled."
+          fi
+          if [ -z "$APPSIGNAL_PUSH_KEY" ]; then
+            echo "::warning::APPSIGNAL_PUSH_KEY secret not set; source maps are not uploaded."
+          fi
+      # Builds in real mode, runs the secret gate, uploads source maps and deletes them before it deploys.
       - name: Deploy SPA
         run: yarn deploy:spa
 
