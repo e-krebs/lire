@@ -40,15 +40,19 @@ export const createHttpTransport =
     const url = new URL(`${path}${toSearch(query)}`, location.origin);
     // The Worker rejects a POST or PATCH without a JSON Content-Type, so a bodiless one sends `{}`.
     const hasBody = method === "POST" || method === "PATCH";
+    const sendsBody = body !== undefined || hasBody;
+    const requestId = crypto.randomUUID();
     const response = await fetch(url, {
       method,
       credentials: "same-origin",
       redirect: "manual",
       cache: "no-store",
       ...(keepalive ? { keepalive } : {}),
-      ...(body !== undefined || hasBody
-        ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }
-        : {}),
+      headers: {
+        "X-Request-Id": requestId,
+        ...(sendsBody && { "Content-Type": "application/json" }),
+      },
+      ...(sendsBody ? { body: JSON.stringify(body ?? {}) } : {}),
     });
     if (response.type === "opaqueredirect") {
       // Access's login host sends no CORS header: restart sign-in through the Worker route.
@@ -59,6 +63,7 @@ export const createHttpTransport =
       }
       return {
         status: 401,
+        requestId,
         json: async () => {
           await Promise.resolve();
           return null;
@@ -67,6 +72,7 @@ export const createHttpTransport =
     }
     return {
       status: response.status,
+      requestId,
       json: async (): Promise<unknown> => {
         const text = await response.text();
         return text === "" ? null : JSON.parse(text);

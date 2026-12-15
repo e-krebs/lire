@@ -41,9 +41,7 @@ describe("client (http adapter)", () => {
       ),
     );
 
-    await expect(getProfile()).rejects.toMatchObject(
-      new ApiError({ status: 401, code: "sign_in_required" }),
-    );
+    await expect(getProfile()).rejects.toMatchObject({ status: 401, code: "sign_in_required" });
   });
 
   it("maps a 429 response to a rate_limited ApiError", async () => {
@@ -52,9 +50,7 @@ describe("client (http adapter)", () => {
       http.get("/api/profile", () => HttpResponse.json({ error: "rate_limited" }, { status: 429 })),
     );
 
-    await expect(getProfile()).rejects.toMatchObject(
-      new ApiError({ status: 429, code: "rate_limited" }),
-    );
+    await expect(getProfile()).rejects.toMatchObject({ status: 429, code: "rate_limited" });
   });
 
   it("reads retryAfter from a 429 body", async () => {
@@ -455,7 +451,7 @@ describe("client (http adapter)", () => {
           fields,
           categoryIds: [],
         }),
-      ).rejects.toMatchObject(new ApiError({ status: 403, code: "premium_required" }));
+      ).rejects.toMatchObject({ status: 403, code: "premium_required" });
     });
 
     it("posts a reanalysis for the feed and parses the request id and page URL", async () => {
