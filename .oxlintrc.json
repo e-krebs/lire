@@ -10,7 +10,16 @@
   "ignorePatterns": ["src/client/routeTree.gen.ts", "src/client/sw.ts"],
   "options": { "typeAware": true },
   "categories": { "correctness": "error" },
+  "rules": { "eslint/no-console": "error" },
   "overrides": [
+    {
+      "files": ["src/server/logger.ts", "scripts/**"],
+      "rules": { "eslint/no-console": "off" }
+    },
+    {
+      "files": ["src/client/api/adapters/fixture.ts"],
+      "rules": { "eslint/no-console": "off" }
+    },
     {
       "files": ["src/client/**/*.{ts,tsx}"],
       "plugins": ["react", "jsx-a11y"],
