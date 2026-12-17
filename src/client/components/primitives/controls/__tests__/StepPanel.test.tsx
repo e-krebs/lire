@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StepPanel } from "../StepPanel";
 
 const ui = {
@@ -17,6 +17,10 @@ const stubMotion = ({ allowed }: { allowed: boolean }) => {
 };
 
 describe("StepPanel", () => {
+  beforeEach(() => {
+    stubMotion({ allowed: false });
+  });
+
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

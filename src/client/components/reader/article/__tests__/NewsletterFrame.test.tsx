@@ -95,7 +95,7 @@ describe("NewsletterFrame", () => {
     Object.defineProperty(root, "getBoundingClientRect", {
       value: () => new DOMRect(0, 0, 0, 50_000),
     });
-    Object.defineProperty(root, "clientHeight", { value: ui.frame.contentWindow!.innerHeight });
+    Object.defineProperty(root, "clientHeight", { get: () => ui.frame.contentWindow!.innerHeight });
     fireEvent.load(ui.frame);
 
     expect(ui.frame.style.height).toBe("50000px");
